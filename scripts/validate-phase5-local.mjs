@@ -164,9 +164,9 @@ async function main() {
   const publicKey = status.PUBLISHABLE_KEY || status.ANON_KEY;
   const serviceKey = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
   const runtime = await ensureFunctionsRunning(status.API_URL);
+  const service = createClient(status.API_URL, serviceKey, { auth: { persistSession: false } });
 
   try {
-    const service = createClient(status.API_URL, serviceKey, { auth: { persistSession: false } });
     const customer = await signedInClient(status.API_URL, publicKey);
 
     const { data: generatedOrders } = await service
@@ -416,6 +416,12 @@ async function main() {
 
     console.log("\nFase 5 validada localmente com Mercado Pago e Melhor Envio simulados; nenhuma API externa foi chamada.");
   } finally {
+    // Devolve o estoque do setup-local para não quebrar as fases 2 e 4 rodadas depois, mesmo se esta falhar.
+    const restored = await Promise.all([
+      service.from("products").update({ stock_quantity: 5 }).eq("id", PRODUCT_A),
+      service.from("products").update({ stock_quantity: 8 }).eq("id", PRODUCT_B),
+    ]);
+    if (restored.some(({ error }) => error)) console.error("✗ não foi possível restaurar o estoque dos produtos de teste");
     runtime.stop();
   }
 }
