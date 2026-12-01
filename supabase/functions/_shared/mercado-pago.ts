@@ -35,6 +35,15 @@ function requiredEnvironment(name: string): string {
   return value;
 }
 
+// O Supabase local expõe as funções como http://kong:8000 (ou 127.0.0.1); projetos hospedados usam https://<ref>.supabase.co.
+export function isLocalSupabase(supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""): boolean {
+  try {
+    return ["kong", "127.0.0.1", "localhost", "host.docker.internal"].includes(new URL(supabaseUrl).hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function mercadoPagoConfig() {
   const mock = Deno.env.get("MERCADOPAGO_MOCK") === "true";
   const environment = Deno.env.get("MERCADOPAGO_ENV")?.trim().toLowerCase() || (mock ? "test" : "production");
@@ -45,13 +54,26 @@ export function mercadoPagoConfig() {
       503,
     );
   }
+  // Trava fail-closed: o mock deixa o cliente escolher o status do pagamento, então só existe no Supabase local.
+  if (mock && !isLocalSupabase()) {
+    throw new MercadoPagoError("MERCADOPAGO_TEST_MODE_FORBIDDEN", "Pagamento simulado bloqueado neste ambiente.", 503);
+  }
+  const accessToken = mock
+    ? Deno.env.get("MERCADOPAGO_ACCESS_TOKEN")?.trim() || "TEST-mock-access-token"
+    : requiredEnvironment("MERCADOPAGO_ACCESS_TOKEN");
+  // A fixture de Pix de R$ 50 só vale em test; com credencial real ela quitaria qualquer pedido com R$ 50.
+  if ((environment === "test") !== accessToken.startsWith("TEST-")) {
+    throw new MercadoPagoError(
+      "MERCADOPAGO_TEST_MODE_FORBIDDEN",
+      "MERCADOPAGO_ENV e o tipo da credencial do Mercado Pago não combinam.",
+      503,
+    );
+  }
   return {
     apiUrl: (Deno.env.get("MERCADOPAGO_API_URL")?.trim() || "https://api.mercadopago.com").replace(/\/$/, ""),
-    accessToken: mock ? Deno.env.get("MERCADOPAGO_ACCESS_TOKEN")?.trim() || "TEST-mock-access-token" : requiredEnvironment("MERCADOPAGO_ACCESS_TOKEN"),
+    accessToken,
     publicKey: mock ? Deno.env.get("MERCADOPAGO_PUBLIC_KEY")?.trim() || "TEST-mock-public-key" : requiredEnvironment("MERCADOPAGO_PUBLIC_KEY"),
-    webhookSecret: mock
-      ? Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET")?.trim() || "test-webhook-secret"
-      : requiredEnvironment("MERCADOPAGO_WEBHOOK_SECRET"),
+    webhookSecret: requiredEnvironment("MERCADOPAGO_WEBHOOK_SECRET"),
     environment,
     mock,
   };
@@ -249,9 +271,15 @@ export function mercadoPagoOrderView(order: Record<string, unknown>): MercadoPag
   };
 }
 
+function amountCents(value: unknown): number | null {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null;
+}
+
+// O total declarado do pedido no provedor e o valor do pagamento precisam bater; senão nada conta como pago.
 export function mercadoPagoAmountCents(order: Record<string, unknown>): number | null {
-  const value = Number(order.total_amount);
-  return Number.isFinite(value) && value > 0 ? Math.round(value * 100) : null;
+  const orderTotal = amountCents(order.total_amount);
+  return orderTotal !== null && orderTotal === amountCents(firstPayment(order).amount) ? orderTotal : null;
 }
 
 export async function reconcileMercadoPagoOrder(
@@ -332,7 +360,7 @@ async function refundPaymentWithoutInventory(
     const refundRows = object(refund.transactions).refunds;
     const firstRefund = Array.isArray(refundRows) ? object(refundRows[0]) : {};
     const refundId = text(firstRefund.id);
-    const { error } = await admin.rpc("complete_automatic_refund", {
+    const { data: orderStatus, error } = await admin.rpc("complete_automatic_refund", {
       target_order_id: orderId,
       target_payment_attempt_id: paymentAttemptId,
       external_refund_id: refundId,
@@ -340,9 +368,10 @@ async function refundPaymentWithoutInventory(
       sanitized_response: { id: text(refund.id), status: text(refund.status), status_detail: text(refund.status_detail), refund_id: refundId },
     });
     if (error) throw error;
-    return { outcome: "refunded", orderStatus: "refunded", payment: { ...payment, status: "refunded", statusDetail: "refunded" } };
+    // Estorno de cobrança duplicada mantém o pedido pago; por isso o status vem do banco.
+    return { outcome: "refunded", orderStatus: String(orderStatus), payment: { ...payment, status: "refunded", statusDetail: "refunded" } };
   } catch (error) {
-    await admin.rpc("complete_automatic_refund", {
+    const { data: orderStatus } = await admin.rpc("complete_automatic_refund", {
       target_order_id: orderId,
       target_payment_attempt_id: paymentAttemptId,
       external_refund_id: "",
@@ -352,9 +381,11 @@ async function refundPaymentWithoutInventory(
         error: error instanceof MercadoPagoError ? error.code : "AUTOMATIC_REFUND_FAILED",
       },
     });
-    return { outcome: "refund_failed", orderStatus: "payment_failed", payment };
+    return { outcome: "refund_failed", orderStatus: String(orderStatus ?? "payment_failed"), payment };
   }
 }
+
+const WEBHOOK_MAX_AGE_MS = 10 * 60 * 1000;
 
 export async function verifyMercadoPagoWebhookSignature(
   request: Request,
@@ -371,7 +402,10 @@ export async function verifyMercadoPagoWebhookSignature(
   }));
   const timestamp = parts.ts;
   const expectedHex = parts.v1;
-  if (!timestamp || !expectedHex || !/^[a-f0-9]{64}$/i.test(expectedHex)) return false;
+  if (!timestamp || !/^\d{10,13}$/.test(timestamp) || !expectedHex || !/^[a-f0-9]{64}$/i.test(expectedHex)) return false;
+  // Sem janela de tempo, uma notificação capturada valeria para sempre (replay). O MP manda ts em s ou ms.
+  const timestampMs = timestamp.length === 13 ? Number(timestamp) : Number(timestamp) * 1000;
+  if (Math.abs(Date.now() - timestampMs) > WEBHOOK_MAX_AGE_MS) return false;
 
   const manifest = `id:${dataId};request-id:${requestId};ts:${timestamp};`;
   const key = await crypto.subtle.importKey(

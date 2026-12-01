@@ -155,7 +155,8 @@ Deno.serve(async (request) => {
 
     const { count: recentAttemptCount, error: rateLimitError } = await admin
       .from("payment_attempts")
-      .select("id, orders!inner(customer_id)", { count: "exact", head: true })
+      // FK explícita: orders.paid_payment_attempt_id criou uma segunda relação entre as tabelas.
+      .select("id, orders!payment_attempts_order_id_fkey!inner(customer_id)", { count: "exact", head: true })
       .eq("orders.customer_id", user.id)
       .gt("created_at", new Date(Date.now() - 60 * 1000).toISOString());
     if (rateLimitError) throw new PaymentError("PAYMENT_RATE_LIMIT_FAILED", "Não foi possível validar a tentativa.", 500);

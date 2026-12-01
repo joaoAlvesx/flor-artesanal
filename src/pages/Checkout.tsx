@@ -98,6 +98,7 @@ export default function Checkout() {
   const { toast } = useToast();
   const checkoutKey = useRef(crypto.randomUUID());
   const pixKey = useRef(crypto.randomUUID());
+  const cardInFlight = useRef(false);
   const clearedOrder = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"quote" | "checkout" | "pix" | "card" | "status" | null>(null);
@@ -216,7 +217,7 @@ export default function Checkout() {
       });
       setSession(next);
     } catch (error) {
-      if (error instanceof CheckoutApiError && ["QUOTE_CHANGED", "QUOTE_EXPIRED"].includes(error.code)) {
+      if (error instanceof CheckoutApiError && ["QUOTE_CHANGED", "QUOTE_EXPIRED", "ADDRESS_QUOTE_MISMATCH"].includes(error.code)) {
         setQuote(null);
         setSelections({});
       }
@@ -246,7 +247,9 @@ export default function Checkout() {
   };
 
   const payWithCard = async (formData: CardFormData, additionalData?: CardAdditionalData) => {
-    if (!session) return;
+    // setBusy só vale no próximo render; o ref barra o duplo clique que geraria duas cobranças.
+    if (!session || cardInFlight.current) return;
+    cardInFlight.current = true;
     setBusy("card");
     try {
       const paymentTypeId = additionalData?.paymentTypeId;
@@ -266,6 +269,7 @@ export default function Checkout() {
       toast({ title: "Não foi possível processar o cartão", description: apiMessage(error), variant: "destructive" });
       throw error;
     } finally {
+      cardInFlight.current = false;
       setBusy(null);
     }
   };

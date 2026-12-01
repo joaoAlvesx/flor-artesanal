@@ -136,9 +136,12 @@ async function quoteAndCheckout(apiUrl, key, token, productId, quantity) {
   return checkout.payload;
 }
 
-async function sendWebhook(apiUrl, providerOrderId, eventId, mockStatus = "approved") {
-  const requestId = randomUUID();
-  const timestamp = String(Math.floor(Date.now() / 1000));
+async function sendWebhook(apiUrl, providerOrderId, {
+  requestId = randomUUID(),
+  timestamp = String(Math.floor(Date.now() / 1000)),
+  mockStatus = "approved",
+  eventId = randomUUID(),
+} = {}) {
   const manifest = `id:${providerOrderId};request-id:${requestId};ts:${timestamp};`;
   const signature = createHmac("sha256", WEBHOOK_SECRET).update(manifest).digest("hex");
   const response = await fetch(
@@ -242,11 +245,36 @@ async function main() {
     });
     assert(invalidWebhook.status === 401, "webhook sem assinatura válida é recusado");
 
-    const webhookEventId = randomUUID();
-    const webhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, webhookEventId);
+    const staleTimestamp = String(Math.floor(Date.now() / 1000) - 60 * 60);
+    const staleWebhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, { timestamp: staleTimestamp });
+    assert(staleWebhook.status === 401, "webhook com assinatura antiga (replay) é recusado");
+
+    const webhookRequest = { requestId: randomUUID(), timestamp: String(Math.floor(Date.now() / 1000)) };
+    const webhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, webhookRequest);
     assert(webhook.status === 200 && webhook.payload.outcome === "paid", "webhook assinado consulta e confirma o pagamento");
-    const duplicateWebhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, webhookEventId);
-    assert(duplicateWebhook.status === 200 && duplicateWebhook.payload.duplicate === true, "webhook repetido é processado uma única vez");
+    const duplicateWebhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, {
+      ...webhookRequest,
+      eventId: randomUUID(),
+    });
+    assert(
+      duplicateWebhook.status === 200 && duplicateWebhook.payload.duplicate === true,
+      "reenvio da mesma notificação é processado uma única vez, mesmo trocando o id do corpo",
+    );
+
+    const stuckRequestId = randomUUID();
+    const { error: stuckInsertError } = await service.from("webhook_events").insert({
+      provider: "mercado_pago",
+      external_event_id: stuckRequestId,
+      event_type: "order",
+      status: "processing",
+      signature_valid: true,
+      payload: {},
+      processing_attempts: 1,
+      received_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    });
+    if (stuckInsertError) throw stuckInsertError;
+    const stuckWebhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, { requestId: stuckRequestId });
+    assert(stuckWebhook.status === 200 && stuckWebhook.payload.outcome === "paid", "evento preso em processing é retomado");
 
     const [{ data: paidOrder }, { data: convertedReservations }, { data: fulfillmentJobs }, { data: productAfterPayment }] = await Promise.all([
       service.from("orders").select("status, paid_at").eq("id", firstCheckout.order.id).single(),
@@ -307,6 +335,81 @@ async function main() {
     assert(lateApproval.status === 200 && lateApproval.payload.orderStatus === "refunded", "pagamento tardio sem estoque é estornado automaticamente");
     const { data: refund } = await service.from("refunds").select("status, provider_refund_id").eq("order_id", secondCheckout.order.id).single();
     assert(refund?.status === "approved" && Boolean(refund.provider_refund_id), "estorno automático fica registrado para auditoria");
+
+    const otherCepQuote = await invoke(status.API_URL, publicKey, customer.token, "shipping-quotes", {
+      postalCode: "69005000",
+      items: [{ productId: PRODUCT_A, quantity: 1 }],
+    });
+    const mismatchedCheckout = await invoke(status.API_URL, publicKey, customer.token, "checkout-session", {
+      quoteSessionId: otherCepQuote.payload.quoteSessionId,
+      addressId: ADDRESS_ID,
+      idempotencyKey: randomUUID(),
+      selections: otherCepQuote.payload.groups.map((group) => ({ producerId: group.producerId, serviceId: group.options[0].serviceId })),
+    });
+    assert(
+      otherCepQuote.status === 200 && mismatchedCheckout.status === 409 && mismatchedCheckout.payload.error?.code === "ADDRESS_QUOTE_MISMATCH",
+      "checkout recusa frete cotado para CEP diferente do endereço de entrega",
+    );
+
+    // Cobrança dupla: Pix gerado, pedido pago com cartão e depois o Pix também é pago.
+    const doubleCheckout = await quoteAndCheckout(status.API_URL, publicKey, customer.token, PRODUCT_A, 1);
+    const doublePix = await invoke(status.API_URL, publicKey, customer.token, "process-payment", {
+      action: "create",
+      method: "pix",
+      orderId: doubleCheckout.order.id,
+      idempotencyKey: randomUUID(),
+    });
+    const doubleCard = await invoke(status.API_URL, publicKey, customer.token, "process-payment", {
+      action: "create",
+      method: "card",
+      orderId: doubleCheckout.order.id,
+      idempotencyKey: randomUUID(),
+      card: { token: `card_ok_${randomUUID()}`, paymentMethodId: "master", paymentTypeId: "credit_card", installments: 1 },
+    });
+    assert(doublePix.status === 200 && doubleCard.payload.orderStatus === "paid", "pedido é pago com cartão enquanto o Pix segue pendente");
+    const latePixApproval = await invoke(status.API_URL, publicKey, customer.token, "process-payment", {
+      action: "status",
+      orderId: doubleCheckout.order.id,
+      paymentAttemptId: doublePix.payload.paymentAttemptId,
+      mockStatus: "approved",
+    });
+    const [{ data: doubleOrder }, { data: duplicateRefund }, { data: productAfterDouble }] = await Promise.all([
+      service.from("orders").select("status, paid_payment_attempt_id").eq("id", doubleCheckout.order.id).single(),
+      service.from("refunds").select("status, payment_attempt_id").eq("order_id", doubleCheckout.order.id).maybeSingle(),
+      service.from("products").select("stock_quantity").eq("id", PRODUCT_A).single(),
+    ]);
+    assert(
+      latePixApproval.status === 200
+        && doubleOrder?.status === "paid"
+        && doubleOrder.paid_payment_attempt_id === doubleCard.payload.paymentAttemptId
+        && duplicateRefund?.status === "approved"
+        && duplicateRefund.payment_attempt_id === doublePix.payload.paymentAttemptId,
+      "segunda cobrança aprovada é estornada e o pedido continua pago",
+    );
+    assert(productAfterDouble?.stock_quantity === 3, "cobrança duplicada não baixa o estoque de novo");
+
+    const refundState = (attemptId) => service.rpc("record_payment_state", {
+      target_order_id: doubleCheckout.order.id,
+      target_payment_attempt_id: attemptId,
+      external_order_id: "",
+      external_payment_id: "",
+      external_status: "refunded",
+      external_status_detail: "refunded",
+      sanitized_response: {},
+    });
+    const duplicateRefundState = await refundState(doublePix.payload.paymentAttemptId);
+    assert(duplicateRefundState.data === "paid", "notificação de estorno da duplicata não derruba o pedido pago");
+    const saleRefundState = await refundState(doubleCard.payload.paymentAttemptId);
+    const [{ data: productAfterRefund }, { data: jobsAfterRefund }] = await Promise.all([
+      service.from("products").select("stock_quantity").eq("id", PRODUCT_A).single(),
+      service.from("fulfillment_jobs").select("status").eq("order_id", doubleCheckout.order.id),
+    ]);
+    assert(
+      saleRefundState.data === "refunded"
+        && productAfterRefund?.stock_quantity === 4
+        && jobsAfterRefund?.every(({ status: value }) => value === "cancelled"),
+      "estorno da cobrança que pagou devolve o estoque e cancela a etiqueta pendente",
+    );
 
     const { data: exposedAttempts, error: exposedError } = await customer.client.from("payment_attempts").select("provider_response");
     assert(Boolean(exposedError) || exposedAttempts?.length === 0, "cliente não lê respostas privadas do provedor diretamente");

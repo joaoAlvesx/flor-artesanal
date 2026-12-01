@@ -50,13 +50,14 @@ Deno.serve(async (request) => {
   }
 
   const url = new URL(request.url);
-  const dataId = url.searchParams.get("data.id") || text(object(payload.data).id);
+  // Só a query string entra na assinatura; o corpo não é assinado e não pode escolher o pedido.
+  const dataId = url.searchParams.get("data.id") ?? "";
   const signatureValid = await verifyMercadoPagoWebhookSignature(request, dataId);
   if (!signatureValid) return errorResponse("INVALID_WEBHOOK_SIGNATURE", "Assinatura inválida.", 401);
 
-  const requestId = request.headers.get("x-request-id") ?? "";
-  const eventId = text(payload.id) || requestId;
-  const eventType = text(payload.type) || "unknown";
+  // x-request-id é assinado; payload.id não é e permitiria contornar a deduplicação.
+  const eventId = request.headers.get("x-request-id") ?? "";
+  const eventType = url.searchParams.get("type") || text(payload.type) || "unknown";
   if (!eventId) return errorResponse("INVALID_WEBHOOK_EVENT", "Evento sem identificador.", 400);
 
   const admin = createAdminClient();
@@ -80,11 +81,15 @@ Deno.serve(async (request) => {
       .maybeSingle();
     if (error || !existing) return errorResponse("WEBHOOK_STORAGE_FAILED", "Não foi possível recuperar o evento.", 500);
     if (["processed", "ignored"].includes(existing.status)) return jsonResponse({ received: true, duplicate: true }, 200);
+    // Retoma eventos que falharam ou que ficaram presos em "processing" (timeout ou queda da função).
+    const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const { data: claimed, error: claimError } = await admin.from("webhook_events").update({
       status: "processing",
       processing_attempts: existing.processing_attempts + 1,
       last_error: null,
-    }).eq("id", existing.id).eq("status", "failed").select("id").maybeSingle();
+    }).eq("id", existing.id)
+      .or(`status.eq.failed,and(status.eq.processing,received_at.lt.${staleBefore})`)
+      .select("id").maybeSingle();
     if (claimError || !claimed) return jsonResponse({ received: true, processing: true }, 200);
     event = claimed;
   } else if (insertError || !event) {

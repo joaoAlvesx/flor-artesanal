@@ -112,6 +112,10 @@ Deno.serve(async (request) => {
     }
 
     const confirmation = await requote(request, body);
+    // A etiqueta é comprada para o endereço do pedido; o frete precisa ter sido cotado para o mesmo CEP.
+    if (digits(address.postal_code) !== digits(confirmation.quote.destinationPostalCode)) {
+      throw new CheckoutError("ADDRESS_QUOTE_MISMATCH", "Recalcule o frete para o endereço escolhido.", 409);
+    }
     const quoteGroups = Array.isArray(confirmation.quote.groups)
       ? confirmation.quote.groups as Record<string, unknown>[]
       : [];
