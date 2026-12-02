@@ -1,3 +1,4 @@
+import { internalPath } from "./safeRedirect";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -16,7 +17,7 @@ export async function currentUserHasRole(role: AppRole): Promise<boolean> {
 }
 
 export function safeRedirectPath(value: string | null, fallback = "/minha-conta"): string {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  return internalPath(value, window.location.origin, fallback);
 }
 
 export function authCallbackUrl(next: string): string {
