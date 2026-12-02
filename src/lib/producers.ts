@@ -20,7 +20,7 @@ export type CreateProducerInput = {
   bio?: string;
 };
 
-function toProducer(producer: Tables<"producers">): Producer {
+function toProducer(producer: Tables<"catalog_producers"> & { user_id?: string | null }): Producer {
   return {
     id: producer.id,
     name: producer.name,
@@ -43,9 +43,18 @@ export async function loadProducers(): Promise<Producer[]> {
   }
 }
 
+export async function loadCatalogProducers(): Promise<Producer[]> {
+  const { data, error } = await supabase.from("catalog_producers").select("*").order("name");
+  if (error) {
+    console.error("Erro ao carregar produtores da vitrine.");
+    return [];
+  }
+  return data.map(toProducer);
+}
+
 export async function loadProducerBySlug(slug: string): Promise<Producer | null> {
   try {
-    const { data, error } = await supabase.from("producers").select("*").eq("slug", slug).single();
+    const { data, error } = await supabase.from("catalog_producers").select("*").eq("slug", slug).single();
     if (error) throw error;
     return toProducer(data);
   } catch (error) {

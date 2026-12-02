@@ -24,6 +24,27 @@ export type Product = {
   checkoutStatus: ProductCheckoutStatus;
 };
 
+export type CatalogProduct = Omit<Product, "stockQuantity" | "weightGrams" | "heightCm" | "widthCm" | "lengthCm"> & { inStock: boolean };
+
+export async function loadCatalogProducts(producerId?: string, productIds?: string[]): Promise<CatalogProduct[]> {
+  let query = supabase.from("catalog_products").select("*");
+  if (producerId) query = query.eq("producer_id", producerId);
+  if (productIds) query = query.in("id", productIds);
+  const { data, error } = await query;
+  if (error) {
+    if (productIds) throw error;
+    console.error("Erro ao carregar a vitrine.");
+    return [];
+  }
+  return data.map(product => ({
+    id: product.id, name: product.name, price: Number(product.price),
+    originalPrice: product.original_price == null ? undefined : Number(product.original_price),
+    description: product.description ?? "", image: normalizeImages(product.image), category: product.category,
+    producerId: product.producer_id ?? undefined, checkoutStatus: product.checkout_status,
+    isNew: product.is_new, inStock: product.in_stock,
+  }));
+}
+
 function normalizeImages(value: string[]): string[] {
   return value.filter((item) => typeof item === "string");
 }

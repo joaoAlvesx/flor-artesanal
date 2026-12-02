@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ArrowLeft, MapPin, Store, ShoppingCart, Star } from "lucide-react";
 import { loadProducerBySlug, type Producer } from "@/lib/producers";
-import { loadProducts, formatPrice, type Product } from "@/lib/products";
+import { loadCatalogProducts, formatPrice, type CatalogProduct as Product } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -36,7 +36,7 @@ const ProducerDetail = () => {
       
       if (producerData) {
         setProducer(producerData);
-        const producerProducts = await loadProducts(producerData.id);
+        const producerProducts = await loadCatalogProducts(producerData.id);
         setProducts(producerProducts);
       }
       setLoading(false);

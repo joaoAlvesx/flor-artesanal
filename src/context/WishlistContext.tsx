@@ -12,7 +12,7 @@ export interface Product {
   originalPrice?: number;
   isNew?: boolean;
   producerId?: string;
-  stockQuantity?: number;
+  inStock?: boolean;
   weightGrams?: number;
   heightCm?: number;
   widthCm?: number;

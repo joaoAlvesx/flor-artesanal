@@ -4,14 +4,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Store, MapPin, ArrowRight } from "lucide-react";
-import { loadProducers, type Producer } from "@/lib/producers";
+import { loadCatalogProducers, type Producer } from "@/lib/producers";
 
 const ProducerGrid = () => {
   const [producers, setProducers] = useState<Producer[]>([]);
 
   useEffect(() => {
     const fetchProducers = async () => {
-      const data = await loadProducers();
+      const data = await loadCatalogProducers();
       setProducers(data);
     };
     fetchProducers();

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
 import { toast } from "@/hooks/use-toast";
-import { loadProducts, type Product } from "@/lib/products";
+import { loadCatalogProducts, type CatalogProduct as Product } from "@/lib/products";
 import { readMigratedItem } from "@/lib/storageMigration";
 
 export type CartItem = { product: Product; quantity: number };
@@ -45,9 +45,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const ids = new Set(latestItems.current.map(item => item.product.id));
     setCatalogState("loading");
     try {
-      const products = ids.size ? await loadProducts(undefined, [...ids]) : [];
+      const products = ids.size ? await loadCatalogProducts(undefined, [...ids]) : [];
       if (request !== revision.current) return;
-      const available = new Map(products.filter(p => p.checkoutStatus === "available").map(p => [p.id, p]));
+      const available = new Map(products.filter(p => p.checkoutStatus === "available" && p.inStock).map(p => [p.id, p]));
       const removed = latestItems.current.filter(item => ids.has(item.product.id) && !available.has(item.product.id));
       setItems(current => current.flatMap(item => {
         if (!ids.has(item.product.id)) return [item];

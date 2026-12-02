@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Heart, ShoppingCart, Star, Store } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { loadProducts, formatPrice, type Product } from "@/lib/products";
-import { loadProducers, type Producer } from "@/lib/producers";
+import { loadCatalogProducts, formatPrice, type CatalogProduct as Product } from "@/lib/products";
+import { loadCatalogProducers, type Producer } from "@/lib/producers";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 
@@ -23,8 +23,8 @@ const ProductGrid = () => {
 
   const fetchData = async () => {
     const [dataProducts, dataProducers] = await Promise.all([
-      loadProducts(),
-      loadProducers(),
+      loadCatalogProducts(),
+      loadCatalogProducers(),
     ]);
     setProducts(dataProducts);
     setProducers(dataProducers);

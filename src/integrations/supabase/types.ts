@@ -1025,7 +1025,16 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      catalog_products: {
+        Row: Pick<Database["public"]["Tables"]["products"]["Row"],
+          "id" | "name" | "description" | "price" | "original_price" | "image" | "category" |
+          "producer_id" | "checkout_status" | "is_new"> & { in_stock: boolean }
+        Relationships: []
+      }
+      catalog_producers: {
+        Row: Pick<Database["public"]["Tables"]["producers"]["Row"], "id" | "name" | "slug" | "bio" | "image" | "location">
+        Relationships: []
+      }
     }
     Functions: {
       accept_legal_documents: {

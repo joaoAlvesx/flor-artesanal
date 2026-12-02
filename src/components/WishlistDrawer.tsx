@@ -7,7 +7,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/products";
 import { useToast } from "@/hooks/use-toast";
 import type { Product as WishlistProduct } from "@/context/WishlistContext";
-import type { Product as CatalogProduct } from "@/lib/products";
+import type { CatalogProduct } from "@/lib/products";
 
 const WishlistDrawer = () => {
   const { wishlist, isOpen, closeWishlist, removeItem } = useWishlist();
@@ -20,11 +20,7 @@ const WishlistDrawer = () => {
       image: Array.isArray(product.image) ? product.image : product.image ? [product.image] : [],
       category: product.category ?? "",
       description: product.description ?? "",
-      stockQuantity: product.stockQuantity ?? 0,
-      weightGrams: product.weightGrams,
-      heightCm: product.heightCm,
-      widthCm: product.widthCm,
-      lengthCm: product.lengthCm,
+      inStock: product.inStock ?? false,
       checkoutStatus: product.checkoutStatus ?? "draft",
     };
     addItem(catalogProduct);
