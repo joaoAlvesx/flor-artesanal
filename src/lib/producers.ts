@@ -89,13 +89,13 @@ export async function createProducerWithAccount(
 
 export async function saveProducer(
   producer: Omit<Producer, "id"> & { id?: string },
-): Promise<boolean> {
+): Promise<boolean | "invalid-image"> {
   try {
     const payload = {
       name: producer.name,
       slug: producer.slug || slugify(producer.name),
       bio: producer.bio ?? null,
-      image: producer.image ?? null,
+      image: producer.image || null,
       location: producer.location ?? null,
     } satisfies TablesUpdate<"producers">;
 
@@ -103,6 +103,7 @@ export async function saveProducer(
       ? supabase.from("producers").update(payload).eq("id", producer.id)
       : supabase.from("producers").insert(payload);
     const { error } = await query;
+    if (error?.message === "EXTERNAL_IMAGE_NOT_ALLOWED") return "invalid-image";
     if (error) throw error;
 
     window.dispatchEvent(new Event("producers:updated"));

@@ -398,8 +398,9 @@ const Admin = () => {
       };
 
       const success = await saveProducts(product);
-      if (!success) {
+      if (success !== true) {
         await cleanupCatalogImages(uploadedImages);
+        if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
         throw new Error("O banco recusou a alteração do produto.");
       }
 
@@ -469,6 +470,7 @@ const Admin = () => {
         try {
           uploadedImage = await uploadProducerImage(producerCreateImage, res.producer.id);
           const saved = await saveProducer({ ...res.producer, image: uploadedImage });
+          if (saved === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
           if (!saved) throw new Error("A conta foi criada, mas a foto não pôde ser vinculada.");
         } catch (error) {
           if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
@@ -504,6 +506,7 @@ const Admin = () => {
       const nextImage = uploadedImage ?? myStoreForm.image;
       updatedStore = { ...myStoreForm, image: nextImage };
       const success = await saveProducer(updatedStore);
+      if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
       if (!success) throw new Error("O banco recusou a alteração da loja.");
     } catch (error) {
       if (uploadedImage) await cleanupCatalogImages([uploadedImage]);

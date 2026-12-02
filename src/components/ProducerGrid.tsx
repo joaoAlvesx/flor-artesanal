@@ -67,7 +67,7 @@ const ProducerGrid = () => {
                 </p>
 
                 <Button asChild variant="outline" className="mt-auto w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                  <Link to={`/produtor/${producer.slug}`}>
+                  <Link to={`/produtor/${encodeURIComponent(producer.slug)}`}>
                     Ver História e Produtos
                     <ArrowRight className="h-4 w-4 ml-2" />
                   </Link>

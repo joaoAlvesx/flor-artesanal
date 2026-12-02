@@ -23,3 +23,30 @@ $$;
 
 alter table public.customer_profiles add constraint customer_profiles_valid_tax_id
   check (tax_id is null or public.is_valid_tax_id(tax_id)) not valid;
+
+create function public.validate_catalog_images() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  images text[];
+  item text;
+begin
+  if tg_table_name = 'products' then
+    images := new.image;
+  elsif new.image is not null then
+    images := array[new.image];
+  end if;
+  foreach item in array coalesce(images, array[]::text[]) loop
+    if item is null or item ~ '[[:cntrl:]]' or strpos(item, chr(92)) > 0
+       or not ((left(item,1) = '/' and strpos(item,'//') = 0)
+               or item ~ '^(https://[a-z]{20}\.supabase\.co|http://127\.0\.0\.1:54321)/storage/v1/object/public/catalog-images/.+') then
+      raise exception 'EXTERNAL_IMAGE_NOT_ALLOWED';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+create trigger validate_product_images before insert or update of image on public.products
+for each row execute function public.validate_catalog_images();
+create trigger validate_producer_image before insert or update of image on public.producers
+for each row execute function public.validate_catalog_images();

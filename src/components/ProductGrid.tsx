@@ -152,7 +152,7 @@ const ProductGrid = () => {
                     <CardContent className="p-6">
                       {producer && (
                         <Link 
-                          to={`/produtor/${producer.slug}`}
+                          to={`/produtor/${encodeURIComponent(producer.slug)}`}
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1.5 text-xs text-primary-text font-medium hover:underline mb-2 bg-primary/10 px-2.5 py-1 rounded-full"
                         >
@@ -236,7 +236,7 @@ const ProductGrid = () => {
                     <Badge variant="secondary">{selectedProduct.category}</Badge>
                     {producer && (
                       <Link 
-                        to={`/produtor/${producer.slug}`}
+                        to={`/produtor/${encodeURIComponent(producer.slug)}`}
                         onClick={() => setSelectedProduct(null)}
                         className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary-text px-2.5 py-0.5 rounded-full hover:underline font-medium"
                       >

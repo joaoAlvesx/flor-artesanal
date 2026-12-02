@@ -61,7 +61,7 @@ export async function loadProducts(producerId?: string, productIds?: string[]): 
   }
 }
 
-export async function saveProducts(product: Product): Promise<boolean> {
+export async function saveProducts(product: Product): Promise<boolean | "invalid-image"> {
   try {
     const databaseData = {
       id: product.id,
@@ -82,6 +82,7 @@ export async function saveProducts(product: Product): Promise<boolean> {
     } satisfies TablesInsert<"products">;
 
     const { error } = await supabase.from("products").upsert(databaseData, { onConflict: "id" });
+    if (error?.message === "EXTERNAL_IMAGE_NOT_ALLOWED") return "invalid-image";
     if (error) throw error;
 
     window.dispatchEvent(new Event("products:updated"));
