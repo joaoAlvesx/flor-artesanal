@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
 import { LEGAL } from "@/lib/legal";
 
@@ -75,7 +76,7 @@ export default function PrivacyPolicy() {
       </section>
       <section>
         <h2>Seus direitos</h2>
-        <p>Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, conforme o art. 18 da LGPD. Também pode solicitar portabilidade, saber com quem compartilhamos os dados e revogar um consentimento. Para fazer um pedido, escreva para {privacyEmail}. Respondemos em até 15 dias.</p>
+        <p>Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, conforme o art. 18 da LGPD. Também pode solicitar portabilidade, saber com quem compartilhamos os dados e revogar um consentimento. Para fazer um pedido, escreva para {privacyEmail}. Respondemos em até 15 dias. Você também pode baixar seus dados ou excluir sua conta em <Link to="/minha-conta">Minha conta → Privacidade e dados</Link>.</p>
       </section>
       <section>
         <h2>Encarregado e canal de privacidade</h2>

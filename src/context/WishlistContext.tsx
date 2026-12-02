@@ -24,6 +24,7 @@ interface WishlistContextType {
   wishlist: Product[];
   toggleWishlist: (product: Product) => void;
   isInWishlist: (productId: string) => boolean;
+  clearWishlist: () => void;
   removeItem: (productId: string) => void;
   isOpen: boolean;
   openWishlist: () => void;
@@ -74,7 +75,8 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         wishlist, 
         toggleWishlist, 
         isInWishlist, 
-        removeItem, 
+        removeItem,
+        clearWishlist: () => setWishlist([]), 
         isOpen, 
         openWishlist, 
         closeWishlist 
