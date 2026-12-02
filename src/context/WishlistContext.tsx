@@ -1,6 +1,6 @@
-import { readMigratedItem } from "@/lib/storageMigration";
 // src/context/WishlistContext.tsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { readMigratedItem } from "@/lib/storageMigration";
 
 export interface Product {
   id: string;
@@ -31,8 +31,7 @@ interface WishlistContextType {
 }
 
 const STORAGE_KEY = "gostodumatu:wishlist";
-// Migração da chave @gostudumatu:wishlist.
-const LEGACY_KEY = "@gostu" + "dumatu:wishlist";
+const LEGACY_KEY = "@gostudumatu:wishlist"; // chave antiga, mantida só para migrar os dados
 
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 

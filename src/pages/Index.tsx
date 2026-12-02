@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import ProducerGrid from "@/components/ProducerGrid";
 import ProductGrid from "@/components/ProductGrid";
 import About from "@/components/About";
 import Footer from "@/components/Footer";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 const Index = () => {
   useDocumentTitle();

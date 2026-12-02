@@ -1,6 +1,6 @@
-import { readMigratedItem } from "@/lib/storageMigration";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import type { Product } from "@/lib/products";
+import { readMigratedItem } from "@/lib/storageMigration";
 
 export type CartItem = { product: Product; quantity: number };
 
@@ -19,8 +19,7 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 const STORAGE_KEY = "gostodumatu:cart";
-// Migração da chave gostodomato:cart.
-const LEGACY_KEY = "gosto" + "domato:cart";
+const LEGACY_KEY = "gostodomato:cart"; // chave antiga, mantida só para migrar os dados
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(() => {

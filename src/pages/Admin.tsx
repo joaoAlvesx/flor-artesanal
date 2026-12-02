@@ -1,4 +1,3 @@
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
@@ -19,6 +18,7 @@ import {
   type FulfillmentProfile,
 } from "@/lib/fulfillment";
 import { useToast } from "@/hooks/use-toast";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { currentUserHasRole } from "@/lib/auth";
 import {
   beginMelhorEnvioAuthorization,
