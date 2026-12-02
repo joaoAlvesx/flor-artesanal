@@ -1,3 +1,4 @@
+import { isValidPhone, isValidTaxId } from "@/lib/validation";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
@@ -79,9 +80,7 @@ function apiMessage(error: unknown): string {
 
 function profileIsComplete(profile: CustomerProfile | null): boolean {
   if (!profile) return false;
-  const phone = (profile.phone ?? "").replace(/\D/g, "");
-  const taxId = (profile.tax_id ?? "").replace(/\D/g, "");
-  return Boolean(profile.full_name?.trim()) && phone.length >= 10 && [11, 14].includes(taxId.length);
+  return Boolean(profile.full_name?.trim()) && isValidPhone(profile.phone ?? "") && isValidTaxId(profile.tax_id ?? "");
 }
 
 function addressText(address: CustomerAddress): string {

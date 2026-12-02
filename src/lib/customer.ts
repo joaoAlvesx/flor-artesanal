@@ -1,3 +1,4 @@
+import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
 
@@ -43,6 +44,9 @@ export async function updateCustomerProfile(values: {
   phone: string;
   taxId: string;
 }): Promise<void> {
+  if (!values.fullName.trim()) throw new Error("Informe o nome completo.");
+  if (values.phone && !isValidPhone(values.phone)) throw new Error("Informe um telefone válido com DDD.");
+  if (values.taxId && !isValidTaxId(values.taxId)) throw new Error("Informe um CPF ou CNPJ válido.");
   const userId = await requireUserId();
   const { error } = await supabase
     .from("customer_profiles")
@@ -68,6 +72,10 @@ export async function loadCustomerAddresses(): Promise<CustomerAddress[]> {
 }
 
 export async function saveCustomerAddress(values: CustomerAddressForm): Promise<void> {
+  if ([values.label, values.recipient_name, values.street, values.number, values.neighborhood, values.city].some(value => !value.trim())) throw new Error("Preencha todos os campos obrigatórios do endereço.");
+  if (!BRAZILIAN_UFS.includes(values.state.trim().toUpperCase())) throw new Error("Selecione uma UF válida.");
+  if (!isValidPhone(values.recipient_phone ?? "")) throw new Error("Informe um telefone válido com DDD para o destinatário.");
+  if (!/^\d{5}-?\d{3}$/.test(values.postal_code.trim())) throw new Error("Informe um CEP válido.");
   const userId = await requireUserId();
   const { count, error: countError } = await supabase
     .from("customer_addresses")

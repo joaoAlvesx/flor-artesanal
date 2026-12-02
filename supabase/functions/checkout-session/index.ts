@@ -1,3 +1,4 @@
+import { isValidPhone, isValidTaxId } from "../_shared/validation.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import { mercadoPagoConfig } from "../_shared/mercado-pago.ts";
 import { LEGAL_VERSION } from "../_shared/legal-version.ts";
@@ -112,13 +113,16 @@ Deno.serve(async (request) => {
     ]);
     if (profileError || addressError) throw new CheckoutError("CUSTOMER_RELOAD_FAILED", "Não foi possível carregar seus dados.", 500);
     if (!address) throw new CheckoutError("ADDRESS_NOT_FOUND", "Escolha um endereço de entrega válido.", 409);
+    if (!isValidPhone(address.recipient_phone ?? "")) throw new CheckoutError("ADDRESS_NOT_FOUND", "Informe um telefone válido com DDD para o destinatário.", 409);
     if (!profile) throw new CheckoutError("CUSTOMER_DATA_REQUIRED", "Complete nome, telefone e CPF/CNPJ em Minha conta antes de pagar.", 409);
 
+    if (!isValidTaxId(profile.tax_id ?? "")) throw new CheckoutError("CUSTOMER_DATA_REQUIRED", "Informe um CPF ou CNPJ válido em Minha conta.", 409);
+    if (!isValidPhone(profile.phone ?? "")) throw new CheckoutError("CUSTOMER_DATA_REQUIRED", "Informe um telefone válido com DDD em Minha conta.", 409);
     const phone = digits(profile.phone);
     const taxId = digits(profile.tax_id);
     // O e-mail vai como payer.email no Mercado Pago: vem do Auth (confirmado), não do perfil editável.
     const email = text(user.email);
-    if (!text(profile.full_name) || !email.includes("@") || phone.length < 10 || ![11, 14].includes(taxId.length)) {
+    if (!text(profile.full_name) || !email.includes("@")) {
       throw new CheckoutError(
         "CUSTOMER_DATA_REQUIRED",
         "Complete nome, telefone e CPF/CNPJ em Minha conta antes de pagar.",
@@ -175,7 +179,7 @@ Deno.serve(async (request) => {
     };
     const shippingAddress = {
       recipient_name: text(address.recipient_name),
-      recipient_phone: digits(address.recipient_phone) || phone,
+      recipient_phone: digits(address.recipient_phone),
       postal_code: digits(address.postal_code),
       street: text(address.street),
       number: text(address.number),
