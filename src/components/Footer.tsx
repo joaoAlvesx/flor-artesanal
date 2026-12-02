@@ -1,4 +1,5 @@
-import { Badge } from "@/components/ui/badge";
+import { Link } from "react-router-dom";
+import { LEGAL } from "@/lib/legal";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { 
@@ -20,7 +21,7 @@ const Footer = () => {
           {/* Brand */}
           <div className="space-y-4">
             <h3 className="text-2xl font-artisan font-bold text-foreground">
-              Gostodumatu
+              {LEGAL.marca}
             </h3>
             <p className="text-muted-foreground leading-relaxed">
               Comida artesanal feita por produtores locais de Jardim/MS. Do produtor
@@ -77,15 +78,15 @@ const Footer = () => {
             <div className="space-y-3">
               <div className="flex items-center space-x-3 text-muted-foreground">
                 <MapPin className="h-4 w-4 text-primary" />
-                <span className="text-sm">Jardim, MS - Brasil</span>
+                <span className="text-sm">{LEGAL.localidade}</span>
               </div>
               <div className="flex items-center space-x-3 text-muted-foreground">
                 <Phone className="h-4 w-4 text-primary" />
-                <span className="text-sm">(67) 99685-0272</span>
+                <span className="text-sm">{LEGAL.telefone}</span>
               </div>
               <div className="flex items-center space-x-3 text-muted-foreground">
                 <Mail className="h-4 w-4 text-primary" />
-                <span className="text-sm">contato@gostudumatu.com.br</span>
+                <span className="text-sm">{LEGAL.emailContato}</span>
               </div>
             </div>
             
@@ -97,18 +98,20 @@ const Footer = () => {
         {/* Bottom */}
         <div className="flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0 gap-2 text-center md:text-left">
           <div className="text-sm text-muted-foreground">
-            © {currentYear} Gostodumatu. Todos os direitos reservados.
+            © {currentYear} {LEGAL.marca}. Todos os direitos reservados.
+            <p className="text-xs text-muted-foreground">{LEGAL.razaoSocial} · {LEGAL.documento} · {LEGAL.endereco}</p>
+            <p className="text-xs text-muted-foreground">Privacidade: <a href={`mailto:${LEGAL.emailPrivacidade}`}>{LEGAL.emailPrivacidade}</a></p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <a href="#" className="hover:text-primary transition-organic">
+            <Link to="/privacidade" className="hover:text-primary transition-organic">
               Política de Privacidade
-            </a>
-            <a href="#" className="hover:text-primary transition-organic">
+            </Link>
+            <Link to="/termos" className="hover:text-primary transition-organic">
               Termos de Uso
-            </a>
-            <a href="#" className="hover:text-primary transition-organic">
+            </Link>
+            <Link to="/trocas-e-devolucoes" className="hover:text-primary transition-organic">
               Trocas e Devoluções
-            </a>
+            </Link>
           </div>
         </div>
       </div>
