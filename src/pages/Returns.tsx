@@ -19,7 +19,10 @@ export default function Returns() {
       </section>
       <section>
         <h2>Reembolso</h2>
-        <p>O reembolso é feito pelo mesmo meio de pagamento, por devolução do Pix ou estorno no cartão, em até 7 dias úteis após a aprovação. No exercício do direito de arrependimento, providenciamos de imediato a devolução integral dos valores pagos, inclusive o frete.</p>
+        <ul>
+          <li><strong>Arrependimento (art. 49 do CDC).</strong> Assim que recebemos seu pedido de desistência, solicitamos o estorno integral, inclusive do frete. No Pix, o dinheiro volta na hora. No cartão, o crédito aparece na fatura conforme o prazo da operadora.</li>
+          <li><strong>Produto com problema.</strong> Você pode escolher a troca ou o reembolso. Se preferir o reembolso, devolvemos o valor pelo mesmo meio de pagamento em até 7 dias úteis após a análise.</li>
+        </ul>
       </section>
       <section>
         <h2>Pedidos de vários produtores</h2>
