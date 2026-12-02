@@ -286,7 +286,7 @@ async function main() {
       signature_valid: true,
       payload: {},
       processing_attempts: 1,
-      received_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      claimed_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
     });
     if (stuckInsertError) throw stuckInsertError;
     const stuckWebhook = await sendWebhook(status.API_URL, pix.payload.payment.providerOrderId, { requestId: stuckRequestId });

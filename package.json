@@ -22,6 +22,7 @@
     "validate:acesso": "node scripts/validate-acesso-local.mjs",
     "validate:retencao": "node scripts/validate-retencao-local.mjs",
     "validate:logs": "node --experimental-strip-types scripts/validate-logs-local.mjs",
+    "validate:melhorias": "node --experimental-strip-types scripts/validate-melhorias-local.mjs",
     "validate:direitos": "node scripts/validate-direitos-local.mjs",
     "validate:catalogo": "node --experimental-strip-types scripts/validate-catalogo-local.mjs",
     "validate:aceite": "node scripts/validate-aceite-local.mjs"

@@ -991,6 +991,7 @@ export type Database = {
           processed_at: string | null
           processing_attempts: number
           provider: string
+          claimed_at: string
           received_at: string
           signature_valid: boolean
           status: Database["public"]["Enums"]["webhook_event_status"]
@@ -1004,6 +1005,7 @@ export type Database = {
           processed_at?: string | null
           processing_attempts?: number
           provider: string
+          claimed_at?: string
           received_at?: string
           signature_valid?: boolean
           status?: Database["public"]["Enums"]["webhook_event_status"]
@@ -1017,6 +1019,7 @@ export type Database = {
           processed_at?: string | null
           processing_attempts?: number
           provider?: string
+          claimed_at?: string
           received_at?: string
           signature_valid?: boolean
           status?: Database["public"]["Enums"]["webhook_event_status"]

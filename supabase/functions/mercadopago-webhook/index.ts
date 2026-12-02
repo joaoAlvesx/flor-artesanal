@@ -69,6 +69,7 @@ Deno.serve(async (request) => {
     signature_valid: true,
     payload,
     processing_attempts: 1,
+    claimed_at: new Date().toISOString(),
   }).select("id").maybeSingle();
 
   let event = insertedEvent;
@@ -85,10 +86,11 @@ Deno.serve(async (request) => {
     const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const { data: claimed, error: claimError } = await admin.from("webhook_events").update({
       status: "processing",
+      claimed_at: new Date().toISOString(),
       processing_attempts: existing.processing_attempts + 1,
       last_error: null,
     }).eq("id", existing.id)
-      .or(`status.eq.failed,and(status.eq.processing,received_at.lt.${staleBefore})`)
+      .or(`status.eq.failed,and(status.eq.processing,claimed_at.lt.${staleBefore})`)
       .select("id").maybeSingle();
     if (claimError || !claimed) return jsonResponse({ received: true, processing: true }, 200);
     event = claimed;
