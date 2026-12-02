@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
       </section>
       <section>
         <h2>Armazenamento local e cookies</h2>
-        <p>Guardamos no navegador apenas o necessário para manter a sessão de login, o carrinho, os favoritos e a sessão do checkout. Não usamos ferramentas de análise de audiência nem pixels de anúncios. Ao carregar as fontes do Google Fonts, seu navegador envia seu IP ao Google.</p>
+        <p>Guardamos no navegador apenas o necessário para manter a sessão de login, o carrinho, os favoritos e a sessão do checkout. Não usamos ferramentas de análise de audiência nem pixels de anúncios. As fontes do site são servidas pelo próprio site; nenhum dado é enviado ao Google para carregá-las.</p>
       </section>
       <section>
         <h2>Segurança</h2>
