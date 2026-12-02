@@ -35,7 +35,7 @@ export default function AccountPrivacy() {
         clearWishlist();
         let signedOut = true;
         try { await signOut(); } catch { signedOut = false; }
-        toast({ title: "Conta excluída", description: signedOut ? undefined : "Feche o navegador para encerrar a sessão neste dispositivo." });
+        toast({ title: "Conta excluída", description: signedOut ? undefined : "Não foi possível encerrar a sessão neste dispositivo. Use Sair quando a conexão voltar." });
         navigate("/", { replace: true });
       }
     } catch (error) {
@@ -56,7 +56,9 @@ export default function AccountPrivacy() {
         </Button>
         <AlertDialog open={open} onOpenChange={next => {
           if (busy) return;
-          setEmail(""); setErrorText(""); setOpen(next);
+          setEmail("");
+          setErrorText("");
+          setOpen(next);
         }}>
           <AlertDialogTrigger asChild><Button variant="destructive" disabled={!!busy}>Excluir minha conta</Button></AlertDialogTrigger>
           <AlertDialogContent>

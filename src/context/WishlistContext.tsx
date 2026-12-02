@@ -76,7 +76,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleWishlist, 
         isInWishlist, 
         removeItem,
-        clearWishlist: () => setWishlist([]), 
+        clearWishlist: () => setWishlist([]),
         isOpen, 
         openWishlist, 
         closeWishlist 
