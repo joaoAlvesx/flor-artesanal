@@ -38,11 +38,15 @@ begin
   where order_id = target_order_id
     and status in ('pending', 'failed');
 
-  -- Com etiqueta comprada ou produto enviado, o estoque depende de devolução física: só o admin decide.
+  -- Com etiqueta comprada (ou sendo comprada agora) ou produto enviado, o estoque depende de devolução física: só o admin decide.
   if exists (
     select 1 from public.shipments
     where order_id = target_order_id
       and status in ('label_created', 'shipped', 'delivered')
+  ) or exists (
+    select 1 from public.fulfillment_jobs
+    where order_id = target_order_id
+      and status = 'processing'
   ) then
     insert into public.order_events (order_id, event_type, payload)
     values (target_order_id, 'refund_after_label', jsonb_build_object('requires_admin_attention', true));
