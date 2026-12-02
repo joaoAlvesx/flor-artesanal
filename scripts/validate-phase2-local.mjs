@@ -29,11 +29,32 @@ async function authenticatedClient(apiUrl, key, email) {
   return client;
 }
 
+// Pedidos da fase 2 reservam estoque por 30 minutos; sem liberar, a próxima rodada falha com "insufficient stock".
+async function releasePhase2Reservations(service) {
+  const { data: orders, error: ordersError } = await service
+    .from("orders")
+    .select("id")
+    .like("idempotency_key", "phase2-%")
+    .eq("status", "awaiting_payment");
+  if (ordersError) throw ordersError;
+  if (!orders.length) return;
+  const { error: reservationError } = await service
+    .from("inventory_reservations")
+    .update({ expires_at: new Date(Date.now() - 1000).toISOString() })
+    .in("order_id", orders.map(({ id }) => id))
+    .eq("status", "active");
+  if (reservationError) throw reservationError;
+  const { error: expirationError } = await service.rpc("expire_inventory_reservations");
+  if (expirationError) throw expirationError;
+}
+
 async function main() {
   const status = localStatus();
   const publicKey = status.PUBLISHABLE_KEY || status.ANON_KEY;
   const serviceKey = status.SERVICE_ROLE_KEY || status.SECRET_KEY;
   const service = createClient(status.API_URL, serviceKey, { auth: { persistSession: false } });
+  // Também cobre uma rodada anterior interrompida no meio.
+  await releasePhase2Reservations(service);
   const anonymous = createClient(status.API_URL, publicKey, { auth: { persistSession: false } });
   const admin = await authenticatedClient(status.API_URL, publicKey, "admin@local.test");
   const producer = await authenticatedClient(status.API_URL, publicKey, "produtor@local.test");
@@ -351,6 +372,7 @@ async function main() {
     successfulConcurrentOrders.length === 1 && rejectedConcurrentOrders.length === 1,
     "bloqueio de linha libera o estoque expirado e impede sobrevenda concorrente",
   );
+  await releasePhase2Reservations(service);
 
   console.log("\nFase 2 validada no ambiente local; nenhuma API externa foi chamada.");
 }
