@@ -5,7 +5,7 @@ import { LEGAL } from "@/lib/legal";
 const retentionPeriods = [
   ["Pedidos (nome, CPF/CNPJ, itens e valores)", "5 anos após o ano da compra", "Obrigações fiscais (CTN) e defesa em reclamações (art. 27 do CDC)"],
   ["Endereço e telefone da entrega", "Até 90 dias após a entrega. Depois, ficam apenas cidade e UF", "Trocas e devoluções"],
-  ["Registros de acesso (IP, data e hora)", "6 meses", "Art. 15 do Marco Civil da Internet"],
+  ["Registros de acesso à conta (IP, data, hora e navegador)", "6 meses", "Art. 15 do Marco Civil da Internet"],
   ["Cotações de frete e notificações de pagamento", "90 dias", "Operação dos pedidos"],
   ["Conta do cliente", "Até o pedido de exclusão", "Execução do contrato"],
 ];
@@ -27,7 +27,7 @@ export default function PrivacyPolicy() {
           <li>Em Minha conta, você informa telefone, CPF ou CNPJ e endereços de entrega.</li>
           <li>Registramos os itens de cada pedido, os valores e a situação da compra.</li>
           <li>Ao pagar com cartão, você informa os dados diretamente ao Mercado Pago, que gera um código (token) para processar a compra. Os dados completos do cartão nunca passam pelos nossos servidores.</li>
-          <li>Os registros técnicos incluem o endereço IP, o navegador e a data e a hora do acesso.</li>
+          <li>Para cumprir o Marco Civil da Internet, guardamos por seis meses a data, a hora e o endereço IP dos acessos à conta, como login, compras, acesso ao painel e solicitações de exportação de dados ou exclusão da conta. Registramos também a identificação do navegador quando disponível. Após esse prazo, apagamos esses registros na rotina diária de exclusão.</li>
         </ul>
       </section>
       <section>
