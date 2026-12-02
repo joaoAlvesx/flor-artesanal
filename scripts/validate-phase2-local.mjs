@@ -227,7 +227,8 @@ async function main() {
     .from("shipments")
     .select("id")
     .eq("order_id", orderId);
-  assert(producerShipments?.length === 1, "produtor acessa a remessa que deve preparar");
+  // PC-14: o endereço do comprador só chega ao produtor depois do pagamento (pedido pago: validate:retencao).
+  assert(producerShipments?.length === 0, "produtor não acessa a remessa de pedido ainda não pago");
 
   const secondIdempotencyKey = `phase2-order-no-stock-${crypto.randomUUID()}`;
   const { error: insufficientStockError } = await service.rpc("create_order_with_inventory", {

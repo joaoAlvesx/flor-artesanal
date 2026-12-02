@@ -105,10 +105,20 @@ export default function CustomerOrderDetail() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="text-primary" /> Endereço de entrega</CardTitle></CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  <p className="font-medium text-foreground">{textValue(address.recipient_name)}</p>
-                  <p>{textValue(address.street)}, {textValue(address.number)}{address.complement ? ` — ${textValue(address.complement)}` : ""}</p>
-                  <p>{textValue(address.neighborhood)}, {textValue(address.city)}/{textValue(address.state)}</p>
-                  <p>CEP {textValue(address.postal_code)}</p>
+                  {address.street ? (
+                    <>
+                      <p className="font-medium text-foreground">{textValue(address.recipient_name)}</p>
+                      <p>{textValue(address.street)}, {textValue(address.number)}{address.complement ? ` — ${textValue(address.complement)}` : ""}</p>
+                      <p>{textValue(address.neighborhood)}, {textValue(address.city)}/{textValue(address.state)}</p>
+                      <p>CEP {textValue(address.postal_code)}</p>
+                    </>
+                  ) : (
+                    // Após o prazo de retenção (PC-14) o pedido guarda só cidade/UF.
+                    <>
+                      <p>{textValue(address.city)}/{textValue(address.state)}</p>
+                      <p>Endereço completo removido após o prazo de retenção.</p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>
