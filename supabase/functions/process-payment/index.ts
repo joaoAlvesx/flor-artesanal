@@ -1,3 +1,4 @@
+import { recordAccess } from "../_shared/access-log.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import {
   mercadoPagoConfig,
@@ -141,6 +142,7 @@ Deno.serve(async (request) => {
     }
 
     if (action !== "create") throw new PaymentError("INVALID_ACTION", "Ação de pagamento inválida.");
+    await recordAccess(admin, request, user.id, "payment");
     if (!validClientKey(body.idempotencyKey)) throw new PaymentError("INVALID_IDEMPOTENCY_KEY", "Identificador da tentativa inválido.");
     if (!["awaiting_payment", "payment_failed"].includes(order.status)) {
       if (order.status === "paid") {

@@ -1,3 +1,4 @@
+import { recordAccess } from "../_shared/access-log.ts";
 import { isValidPhone, isValidTaxId } from "../_shared/validation.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import { mercadoPagoConfig } from "../_shared/mercado-pago.ts";
@@ -204,6 +205,7 @@ Deno.serve(async (request) => {
       throw new CheckoutError("ORDER_CREATION_FAILED", "Não foi possível reservar os produtos.", 500);
     }
 
+    await recordAccess(admin, request, user.id, "checkout");
     const { data: order, error: readError } = await admin
       .from("orders")
       .select("id, order_number, customer_id, status, subtotal_amount_cents, shipping_amount_cents, total_amount_cents, inventory_expires_at")

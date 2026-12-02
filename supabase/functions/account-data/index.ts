@@ -1,3 +1,4 @@
+import { recordAccess } from "../_shared/access-log.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import { createAdminClient, requireAuthenticatedUser } from "../_shared/supabase.ts";
 
@@ -22,11 +23,13 @@ Deno.serve(async (request) => {
       const { data, error } = await admin.rpc("export_customer_data", args);
       if (error?.message === "EXPORT_LIMIT") return errorResponse("EXPORT_LIMIT", "Você pode exportar os dados até três vezes por hora. Tente mais tarde.", 429, headers);
       if (error) throw error;
+      await recordAccess(admin, request, user.id, "account_export");
       return jsonResponse(data, 200, headers);
     }
     if (!user.email || typeof body.confirmEmail !== "string" || body.confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
       return errorResponse("EMAIL_MISMATCH", "Digite o e-mail da sua conta para confirmar.", 400, headers);
     }
+    await recordAccess(admin, request, user.id, "account_delete");
     const { error } = await admin.rpc("anonymize_customer", args);
     if (error?.message === "CHECKOUT_IN_PROGRESS") {
       return errorResponse("CHECKOUT_IN_PROGRESS", "Você tem um pedido aguardando pagamento. Conclua o pagamento ou aguarde o encerramento do pedido.", 409, headers);
