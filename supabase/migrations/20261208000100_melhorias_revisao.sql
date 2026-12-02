@@ -59,3 +59,61 @@ begin
   end loop;
 end;
 $$;
+
+create function public.validate_legal_version(target_version text)
+returns void language plpgsql stable set search_path = '' as $$
+declare
+  version_date date;
+begin
+  if target_version is null or target_version !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+    raise exception 'INVALID_LEGAL_VERSION: use AAAA-MM-DD';
+  end if;
+  begin
+    version_date := target_version::date;
+  exception when datetime_field_overflow or invalid_datetime_format then
+    raise exception 'INVALID_LEGAL_VERSION: data inválida';
+  end;
+  if version_date > current_date then
+    raise exception 'FUTURE_LEGAL_VERSION: data posterior à atual';
+  end if;
+end;
+$$;
+revoke all on function public.validate_legal_version(text) from public, anon, authenticated;
+
+create or replace function public.accept_legal_documents(target_version text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'authentication required';
+  end if;
+
+  perform public.validate_legal_version(target_version);
+  insert into public.consent_records (user_id, document, version, source)
+  select auth.uid(), document, target_version, 'post_login'
+  from unnest(array['terms', 'privacy']) as document
+  on conflict (user_id, document, version) do nothing;
+end;
+$$;
+
+create or replace function public.handle_new_customer_profile()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  accepted_version text := new.raw_user_meta_data ->> 'terms_version';
+begin
+  insert into public.customer_profiles (id, auth_user_id, full_name, email)
+  values (new.id, new.id, coalesce(new.raw_user_meta_data ->> 'name', new.raw_user_meta_data ->> 'full_name'), new.email)
+  on conflict (id) do update set email = excluded.email
+    where customer_profiles.anonymized_at is null;
+  if tg_op = 'INSERT' and accepted_version is not null then
+    perform public.validate_legal_version(accepted_version);
+    insert into public.consent_records (user_id, document, version, source)
+    select new.id, document, accepted_version, 'signup' from unnest(array['terms', 'privacy']) as document
+    on conflict (user_id, document, version) do nothing;
+  end if;
+  return new;
+end;
+$$;

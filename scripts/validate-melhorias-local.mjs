@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from "../supabase/functions/_shared/legal-version.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
@@ -110,3 +111,12 @@ async function checkRefund(shipmentStatus, processing) {
 for (const state of ["pending", "quoted", "label_pending"]) await checkRefund(state, false);
 await checkRefund("label_pending", true);
 console.log("✓ Estorno cancela remessas sem etiqueta e recompõe estoque; job em processamento exige revisão");
+
+for (const [version, message] of [["2099-01-01", /FUTURE_LEGAL_VERSION/], ["abc", /INVALID_LEGAL_VERSION/], ["2025-02-29", /INVALID_LEGAL_VERSION/]]) {
+  const { error } = await customer.rpc("accept_legal_documents", { target_version: version });
+  assert.match(error?.message ?? "", message);
+}
+await ok(customer.rpc("accept_legal_documents", { target_version: LEGAL_VERSION }));
+const proofs = await ok(customer.from("consent_records").select("document").eq("user_id", user.id).eq("version", LEGAL_VERSION));
+assert.deepEqual(proofs.map(proof => proof.document).sort(), ["privacy", "terms"]);
+console.log("✓ Aceite recusa versão futura, formato inválido e data inexistente; aceita a versão vigente");

@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const PASSWORD = "TesteLocal123!";
 const LEGAL_VERSION = readFileSync("supabase/functions/_shared/legal-version.ts", "utf8").match(/LEGAL_VERSION = "([^"]+)"/)[1];
-const NEXT_VERSION = "2099-01-01";
+const PREVIOUS_VERSION = new Date(Date.parse(LEGAL_VERSION) - 86400000).toISOString().slice(0, 10);
 const failures = [];
 
 // Não para no primeiro erro: cada regra aparece como ✓ ou ✗.
@@ -120,14 +120,14 @@ async function main() {
     const { data: anonymousRows } = await anonymous.from("consent_records").select("id");
     assert((anonymousRows ?? []).length === 0, "visitante não lê consent_records");
 
-    // 5. Versão nova exige novo aceite (o front e o checkout consultam a versão vigente).
-    const beforeNext = await consentDocuments(legacyClient, legacyUser.user.id, NEXT_VERSION);
-    await legacyClient.rpc("accept_legal_documents", { target_version: NEXT_VERSION });
-    const afterNext = await consentDocuments(legacyClient, legacyUser.user.id, NEXT_VERSION);
+    // 5. Duas versões já publicadas têm registros independentes.
+    const beforePrevious = await consentDocuments(legacyClient, legacyUser.user.id, PREVIOUS_VERSION);
+    await legacyClient.rpc("accept_legal_documents", { target_version: PREVIOUS_VERSION });
+    const afterPrevious = await consentDocuments(legacyClient, legacyUser.user.id, PREVIOUS_VERSION);
     const keptCurrent = await consentDocuments(legacyClient, legacyUser.user.id, LEGAL_VERSION);
     assert(
-      beforeNext.documents.length === 0 && afterNext.documents.join(",") === "privacy,terms" && keptCurrent.documents.length === 2,
-      "aceite vale por versão: a versão nova começa sem registro e ganha o próprio aceite",
+      beforePrevious.documents.length === 0 && afterPrevious.documents.join(",") === "privacy,terms" && keptCurrent.documents.length === 2,
+      "aceite vale por versão: cada versão publicada tem o próprio registro",
     );
   } finally {
     for (const userId of created) await service.auth.admin.deleteUser(userId);
