@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { safeRedirectPath } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 
+function authErrorMessage(code?: string | null, description = "") {
+  if (code === "otp_expired" || /expired|already (?:been )?used/i.test(description)) return "Este link expirou ou já foi usado. Solicite um novo link.";
+  if (code === "access_denied") return "O acesso não foi autorizado.";
+  if (code === "invalid_request") return "O pedido de autenticação é inválido. Inicie o acesso novamente.";
+  return "Não foi possível confirmar seu acesso. Tente entrar novamente.";
+}
+
 export default function AuthCallback() {
   useDocumentTitle("Confirmar acesso");
   const navigate = useNavigate();
@@ -17,9 +24,12 @@ export default function AuthCallback() {
   useEffect(() => {
     let active = true;
     const finishAuthentication = async () => {
-      const providerError = searchParams.get("error_description") || searchParams.get("error");
-      if (providerError) {
-        setErrorMessage(providerError);
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      const param = (name: string) => searchParams.get(name) ?? fragment.get(name);
+      const code = param("error_code") ?? param("error");
+      const description = param("error_description");
+      if (description !== null || code !== null) {
+        setErrorMessage(authErrorMessage(code, description ?? ""));
         return;
       }
 
@@ -27,7 +37,7 @@ export default function AuthCallback() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (!active) return;
       if (sessionError) {
-        setErrorMessage(sessionError.message);
+        setErrorMessage(authErrorMessage(sessionError.code, sessionError.message));
         return;
       }
 
@@ -40,7 +50,7 @@ export default function AuthCallback() {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (!active) return;
         if (error) {
-          setErrorMessage(error.message);
+          setErrorMessage(authErrorMessage(error.code, error.message));
           return;
         }
       }

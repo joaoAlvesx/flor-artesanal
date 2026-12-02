@@ -78,7 +78,9 @@ Deno.serve(async (request) => {
   if (authError || !authData.user) {
     return errorResponse(
       "AUTH_USER_CREATION_FAILED",
-      authError?.message ?? "Não foi possível criar o acesso do produtor.",
+      authError?.code === "email_exists" || authError?.code === "user_already_exists"
+        ? "Já existe uma conta com este e-mail."
+        : "Não foi possível criar o acesso do produtor.",
       409,
       headers,
     );
@@ -98,7 +100,7 @@ Deno.serve(async (request) => {
     await admin.auth.admin.deleteUser(userId);
     return errorResponse(
       "PRODUCER_CREATION_FAILED",
-      producerError?.message ?? "Não foi possível criar o produtor.",
+      "Não foi possível criar o produtor.",
       409,
       headers,
     );

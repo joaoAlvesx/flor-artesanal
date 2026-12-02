@@ -54,7 +54,7 @@ export async function loadProducts(producerId?: string): Promise<Product[]> {
       checkoutStatus: product.checkout_status,
     }));
   } catch (error) {
-    console.error("Erro ao carregar produtos do Supabase:", error);
+    console.error("Erro ao carregar produtos do Supabase.");
     return [];
   }
 }
@@ -85,7 +85,7 @@ export async function saveProducts(product: Product): Promise<boolean> {
     window.dispatchEvent(new Event("products:updated"));
     return true;
   } catch (error) {
-    console.error("Erro ao salvar produto no Supabase:", error);
+    console.error("Erro ao salvar produto no Supabase.");
     return false;
   }
 }
@@ -105,13 +105,13 @@ export async function deleteProductFromDatabase(id: string): Promise<boolean> {
     try {
       await deleteCatalogImages(normalizeImages(product.image));
     } catch (storageError) {
-      console.error("Produto removido, mas houve falha ao limpar suas imagens:", storageError);
+      console.error("Produto removido, mas houve falha ao limpar suas imagens.");
     }
 
     window.dispatchEvent(new Event("products:updated"));
     return true;
   } catch (error) {
-    console.error("Erro ao deletar produto do Supabase:", error);
+    console.error("Erro ao deletar produto do Supabase.");
     return false;
   }
 }

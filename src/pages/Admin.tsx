@@ -66,7 +66,7 @@ async function cleanupCatalogImages(urls: string[]): Promise<void> {
   try {
     await deleteCatalogImages(urls);
   } catch (error) {
-    console.error("Não foi possível remover imagens antigas do Storage:", error);
+    console.error("Não foi possível remover imagens antigas do Storage.");
   }
 }
 
@@ -144,7 +144,7 @@ const Admin = () => {
         if (!cancelled) setFulfillmentForm(profile ?? emptyFulfillmentProfile(producerId));
       })
       .catch((error) => {
-        console.error("Não foi possível carregar os dados de expedição:", error);
+        console.error("Não foi possível carregar os dados de expedição.");
         if (!cancelled) setFulfillmentForm(emptyFulfillmentProfile(producerId));
       });
 
@@ -232,7 +232,7 @@ const Admin = () => {
       try {
         [isSuper, isProducer] = await Promise.all([currentUserHasRole("super_admin"), currentUserHasRole("producer")]);
       } catch (error) {
-        console.error("Não foi possível consultar o papel protegido do usuário:", error);
+        console.error("Não foi possível consultar o papel protegido do usuário.");
       }
 
       // Papéis antes do usuário: evita mostrar o aviso de acesso por um instante a quem é produtor.
