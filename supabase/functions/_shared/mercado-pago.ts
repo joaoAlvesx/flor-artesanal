@@ -88,11 +88,14 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function httpsUrl(value: unknown): string | null {
-  const candidate = text(value);
-  if (!candidate) return null;
+const paymentDomains = ["mercadopago.com", "mercadopago.com.br", "mercadolibre.com", "mercadolivre.com.br"];
+
+export function httpsUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
   try {
-    return new URL(candidate).protocol === "https:" ? candidate : null;
+    const url = new URL(value);
+    const trusted = paymentDomains.some(domain => url.hostname === domain || url.hostname.endsWith("." + domain));
+    return url.protocol === "https:" && trusted && !url.username && !url.password ? url.href : null;
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 // deno test --allow-env supabase/functions/_shared/mercado-pago.test.ts
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { isLocalSupabase, mercadoPagoAmountCents, mercadoPagoConfig } from "./mercado-pago.ts";
+import { paymentUrl } from "../../../src/lib/paymentUrl.ts";
+import { httpsUrl, isLocalSupabase, mercadoPagoAmountCents, mercadoPagoConfig } from "./mercado-pago.ts";
 
 function withEnv(values: Record<string, string>, run: () => void) {
   const keys = ["SUPABASE_URL", "MERCADOPAGO_MOCK", "MERCADOPAGO_ENV", "MERCADOPAGO_ACCESS_TOKEN", "MERCADOPAGO_PUBLIC_KEY", "MERCADOPAGO_WEBHOOK_SECRET"];
@@ -63,4 +64,14 @@ Deno.test("valor só conta quando total do pedido e do pagamento batem", () => {
   assertEquals(mercadoPagoAmountCents(order("113.10", "113.10")), 11310);
   assertEquals(mercadoPagoAmountCents(order("113.10", "50.00")), null);
   assertEquals(mercadoPagoAmountCents({ total_amount: "113.10" }), null);
+});
+
+Deno.test("front e função aceitam somente URLs HTTPS dos domínios de pagamento", () => {
+  for (const validate of [httpsUrl, paymentUrl]) {
+    for (const url of ["https://mercadopago.com.br/pix", "https://pago.mercadopago.com/3ds"]) {
+      assertEquals(validate(url), url);
+    }
+    assertEquals(validate("https://mercadopago.com.br.evil.com/pix"), null);
+    assertEquals(validate("http://mercadopago.com.br/pix"), null);
+  }
 });
