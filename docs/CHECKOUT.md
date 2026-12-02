@@ -195,7 +195,7 @@ Legenda:
 
 - [ ] **VOCÊ:** manter o projeto atual na Vercel Hobby para desenvolvimento.
 - [ ] **VOCÊ:** confirmar acesso ao registrador/DNS de `gostodumatu.com.br`.
-- [ ] **IMPLEMENTAÇÃO:** usar `gostodumatu.com.br` como domínio canônico; `gostudumatu.vercel.app` será apenas preview.
+- [ ] **IMPLEMENTAÇÃO:** usar `gostodumatu.com.br` como domínio canônico.
 
 #### Antes do lançamento
 
