@@ -20,7 +20,8 @@
     "validate:phase4": "node scripts/validate-phase4-local.mjs",
     "validate:phase5": "node scripts/validate-phase5-local.mjs",
     "validate:acesso": "node scripts/validate-acesso-local.mjs",
-    "validate:retencao": "node scripts/validate-retencao-local.mjs"
+    "validate:retencao": "node scripts/validate-retencao-local.mjs",
+    "validate:aceite": "node scripts/validate-aceite-local.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

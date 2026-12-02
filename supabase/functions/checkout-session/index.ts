@@ -1,5 +1,6 @@
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import { mercadoPagoConfig } from "../_shared/mercado-pago.ts";
+import { LEGAL_VERSION } from "../_shared/legal-version.ts";
 import { createAdminClient, requireAuthenticatedUser } from "../_shared/supabase.ts";
 
 class CheckoutError extends Error {
@@ -93,6 +94,17 @@ Deno.serve(async (request) => {
     }
 
     const admin = createAdminClient();
+    // PC-21: a versão vem do servidor (_shared/legal-version.ts), não do cliente.
+    const { data: consents, error: consentError } = await admin
+      .from("consent_records")
+      .select("document")
+      .eq("user_id", user.id)
+      .eq("version", LEGAL_VERSION);
+    if (consentError) throw new CheckoutError("CONSENT_RELOAD_FAILED", "Não foi possível verificar o aceite dos termos.", 500);
+    const acceptedDocuments = new Set((consents ?? []).map(({ document }) => document));
+    if (!acceptedDocuments.has("terms") || !acceptedDocuments.has("privacy")) {
+      throw new CheckoutError("TERMS_NOT_ACCEPTED", "Aceite os Termos de Uso e a Política de Privacidade para continuar.", 409);
+    }
     const mercadoPago = mercadoPagoConfig();
     const [{ data: profile, error: profileError }, { data: address, error: addressError }] = await Promise.all([
       admin.from("customer_profiles").select("id, full_name, phone, tax_id").eq("id", user.id).maybeSingle(),

@@ -34,6 +34,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      consent_records: {
+        Row: {
+          accepted_at: string
+          document: string
+          id: string
+          source: string
+          user_id: string
+          version: string
+        }
+        Insert: {
+          accepted_at?: string
+          document: string
+          id?: string
+          source: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          accepted_at?: string
+          document?: string
+          id?: string
+          source?: string
+          user_id?: string
+          version?: string
+        }
+        Relationships: []
+      }
       customer_addresses: {
         Row: {
           city: string
@@ -1001,6 +1028,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_legal_documents: {
+        Args: { target_version: string }
+        Returns: undefined
+      }
       can_manage_catalog_object: {
         Args: { object_name: string }
         Returns: boolean
