@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
@@ -9,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function UpdatePassword() {
+  useDocumentTitle("Atualizar senha");
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");

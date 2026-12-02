@@ -37,7 +37,7 @@ const CartDrawer = () => {
                 />
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-sm truncate">{item.product.name}</h4>
-                  <p className="text-primary font-semibold">{formatPrice(item.product.price)}</p>
+                  <p className="text-primary-text font-semibold">{formatPrice(item.product.price)}</p>
                   <div className="flex items-center gap-2 mt-2">
                     <Button
                       size="icon"
@@ -75,7 +75,7 @@ const CartDrawer = () => {
           <SheetFooter className="flex-col gap-3 sm:flex-col">
             <div className="flex justify-between w-full text-lg font-semibold">
               <span>Total</span>
-              <span className="text-primary">{formatPrice(total)}</span>
+              <span className="text-primary-text">{formatPrice(total)}</span>
             </div>
             <Button
               onClick={goToCheckout}

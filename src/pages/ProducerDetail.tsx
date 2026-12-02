@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "@/components/Header";
@@ -7,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, MapPin, Store, ShoppingCart, Star, X } from "lucide-react";
+import { ArrowLeft, MapPin, Store, ShoppingCart, Star } from "lucide-react";
 import { loadProducerBySlug, type Producer } from "@/lib/producers";
 import { loadProducts, formatPrice, type Product } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
@@ -19,6 +20,7 @@ const ProducerDetail = () => {
   const { addItem, openCart } = useCart();
 
   const [producer, setProducer] = useState<Producer | null>(null);
+  useDocumentTitle(producer?.name ?? "Produtor");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -84,7 +86,7 @@ const ProducerDetail = () => {
         {/* Cabeçalho / Hero do Produtor */}
         <section className="bg-gradient-earth py-16 border-b border-border/50">
           <div className="container mx-auto px-4">
-            <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-primary mb-6 transition-colors">
+            <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-primary-text mb-6 transition-colors">
               <ArrowLeft className="h-4 w-4 mr-2" /> Voltar para a página inicial
             </Link>
 
@@ -108,7 +110,7 @@ const ProducerDetail = () => {
                 </h1>
                 
                 {producer.location && (
-                  <div className="flex items-center justify-center md:justify-start gap-2 text-black font-medium">
+                  <div className="flex items-center justify-center md:justify-start gap-2 text-foreground font-medium">
                     <MapPin className="h-4 w-4" />
                     <span>{producer.location}</span>
                   </div>
@@ -126,7 +128,7 @@ const ProducerDetail = () => {
         <section className="container mx-auto px-4 py-16">
           <div className="mb-10">
             <h2 className="text-3xl font-artisan font-bold text-foreground">
-              Produtos de <span className="text-primary">{producer.name}</span>
+              Produtos de <span className="text-primary-text">{producer.name}</span>
             </h2>
             <p className="text-muted-foreground">Confira tudo o que é produzido artesanalmente nesta propriedade.</p>
           </div>
@@ -162,7 +164,7 @@ const ProducerDetail = () => {
                           <Badge variant="secondary">{product.category}</Badge>
                         </div>
 
-                        <div className="absolute inset-0 bg-foreground/20 opacity-0 group-hover:opacity-100 transition-organic flex items-center justify-center">
+                        <div className="absolute inset-0 bg-foreground/20 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-organic flex items-center justify-center">
                           <Button
                             className="bg-primary hover:bg-primary/90 text-primary-foreground"
                             onClick={(e) => {
@@ -194,14 +196,14 @@ const ProducerDetail = () => {
                     <CardContent className="p-6 pt-0">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
-                          <span className="text-2xl font-bold text-primary">{formatPrice(product.price)}</span>
+                          <span className="text-2xl font-bold text-primary-text">{formatPrice(product.price)}</span>
                           {product.originalPrice && (
                             <span className="text-sm text-muted-foreground line-through">
                               {formatPrice(product.originalPrice)}
                             </span>
                           )}
                         </div>
-                        <Button size="sm" variant="outline" onClick={(e) => handleAddToCart(product, e)}>
+                        <Button size="sm" variant="outline" aria-label={`Adicionar ${product.name} ao carrinho`} onClick={(e) => handleAddToCart(product, e)}>
                           <ShoppingCart className="h-4 w-4" />
                         </Button>
                       </div>
@@ -219,31 +221,29 @@ const ProducerDetail = () => {
             const imagesArray = getImagesArray(selectedProduct.image);
 
             return (
-              <DialogContent className="max-w-xl bg-card/95 border border-border/80 text-foreground rounded-lg p-0 overflow-hidden shadow-2xl">
+              <DialogContent
+                closeButtonClassName="z-50 grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground opacity-100 hover:bg-background"
+                className="max-w-xl bg-card/95 border border-border/80 text-foreground rounded-lg p-0 overflow-hidden shadow-2xl">
                 <div className="relative bg-muted">
                   <img 
                     src={imagesArray[currentImgIdx] || ""} 
                     alt={selectedProduct.name} 
                     className="w-full aspect-[4/3] object-cover"
                   />
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setSelectedProduct(null)}
-                    className="absolute top-4 right-4 bg-background/80 hover:bg-background text-foreground rounded-full h-8 w-8 z-50"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
 
                   {imagesArray.length > 1 && (
                     <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-2 bg-background/60 backdrop-blur-sm p-1.5 rounded-md z-40">
                       {imagesArray.map((img, idx) => (
-                        <img
+                        <button
                           key={idx}
-                          src={img}
+                          type="button"
+                          aria-label={`Ver foto ${idx + 1} de ${imagesArray.length}`}
+                          aria-pressed={currentImgIdx === idx}
                           onClick={() => setCurrentImgIdx(idx)}
-                          className={`w-10 h-10 object-cover rounded cursor-pointer border-2 transition-all ${currentImgIdx === idx ? 'border-primary scale-105' : 'border-transparent opacity-80 hover:opacity-100'}`}
-                        />
+                          className={`w-10 h-10 overflow-hidden rounded border-2 transition-all ${currentImgIdx === idx ? 'border-primary scale-105' : 'border-transparent opacity-80 hover:opacity-100'}`}
+                        >
+                          <img src={img} alt={`${selectedProduct.name}, foto ${idx + 1}`} className="h-full w-full object-cover" />
+                        </button>
                       ))}
                     </div>
                   )}
@@ -262,7 +262,7 @@ const ProducerDetail = () => {
 
                   <div className="flex items-center justify-between pt-6 border-t border-border/50">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-bold text-primary">{formatPrice(selectedProduct.price)}</span>
+                      <span className="text-3xl font-bold text-primary-text">{formatPrice(selectedProduct.price)}</span>
                       {selectedProduct.originalPrice && (
                         <span className="text-base text-muted-foreground line-through">
                           {formatPrice(selectedProduct.originalPrice)}

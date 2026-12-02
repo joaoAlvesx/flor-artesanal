@@ -54,7 +54,7 @@ const WishlistDrawer = () => {
                 />
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-sm truncate">{product.name}</h4>
-                  <p className="text-primary font-semibold">{formatPrice(product.price)}</p>
+                  <p className="text-primary-text font-semibold">{formatPrice(product.price)}</p>
                   
                   <div className="flex items-center gap-2 mt-2">
                     <Button

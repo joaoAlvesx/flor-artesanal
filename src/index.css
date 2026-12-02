@@ -20,6 +20,7 @@ All colors MUST be HSL.
 
     /* Ipê amarelo as primary color */
     --primary: 48 95% 65%;
+    --primary-text: 48 95% 20%;
     --primary-foreground: 25 30% 15%;
 
     /* Earthy tones as secondary */
@@ -27,7 +28,7 @@ All colors MUST be HSL.
     --secondary-foreground: 25 20% 25%;
 
     --muted: 40 15% 92%;
-    --muted-foreground: 25 15% 55%;
+    --muted-foreground: 25 15% 32%;
 
     /* Natural green accent */
     --accent: 85 25% 75%;
@@ -38,7 +39,7 @@ All colors MUST be HSL.
 
     --border: 35 20% 88%;
     --input: 35 20% 90%;
-    --ring: 48 95% 65%;
+    --ring: 48 95% 26%;
 
     /* Pantanal-inspired gradients */
     --gradient-hero: linear-gradient(135deg, hsl(48 95% 65%) 0%, hsl(42 85% 60%) 50%, hsl(35 75% 55%) 100%);
@@ -81,6 +82,8 @@ All colors MUST be HSL.
     --popover-foreground: 35 15% 92%;
 
     --primary: 48 90% 60%;
+    --primary-text: 48 90% 65%;
+    --gradient-earth: linear-gradient(180deg, hsl(30 15% 20%) 0%, hsl(25 20% 12%) 100%);
     --primary-foreground: 25 30% 10%;
 
     --secondary: 30 15% 20%;
@@ -112,6 +115,10 @@ All colors MUST be HSL.
 @layer base {
   * {
     @apply border-border;
+  }
+
+  html {
+    scroll-padding-top: 4rem;
   }
 
   body {

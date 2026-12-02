@@ -1,3 +1,4 @@
+import { readMigratedItem } from "@/lib/storageMigration";
 // src/context/WishlistContext.tsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
@@ -29,17 +30,21 @@ interface WishlistContextType {
   closeWishlist: () => void;
 }
 
+const STORAGE_KEY = "gostodumatu:wishlist";
+// Migração da chave @gostudumatu:wishlist.
+const LEGACY_KEY = "@gostu" + "dumatu:wishlist";
+
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [wishlist, setWishlist] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('@gostudumatu:wishlist');
+    const saved = readMigratedItem(STORAGE_KEY, LEGACY_KEY);
     return saved ? JSON.parse(saved) : [];
   });
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('@gostudumatu:wishlist', JSON.stringify(wishlist));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(wishlist));
   }, [wishlist]);
 
   const toggleWishlist = (product: Product) => {

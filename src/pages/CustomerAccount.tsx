@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import Header from "@/components/Header";
@@ -34,6 +35,7 @@ const EMPTY_ADDRESS: CustomerAddressForm = {
 };
 
 export default function CustomerAccount() {
+  useDocumentTitle("Minha conta");
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -189,20 +191,20 @@ export default function CustomerAccount() {
                   <form onSubmit={handleAddressSubmit} className="space-y-4 rounded-lg border bg-muted/20 p-4">
                     <div className="flex items-center justify-between"><h3 className="font-medium">{addressForm.id ? "Editar endereço" : "Novo endereço"}</h3><Button type="button" size="icon" variant="ghost" onClick={() => setAddressForm(null)} aria-label="Cancelar"><X /></Button></div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-2"><Label>Identificação *</Label><Input value={addressForm.label} onChange={(event) => setAddressForm({ ...addressForm, label: event.target.value })} placeholder="Casa, Trabalho…" required /></div>
-                      <div className="space-y-2"><Label>Destinatário *</Label><Input autoComplete="name" value={addressForm.recipient_name} onChange={(event) => setAddressForm({ ...addressForm, recipient_name: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label>Telefone</Label><Input inputMode="tel" autoComplete="tel" value={addressForm.recipient_phone ?? ""} onChange={(event) => setAddressForm({ ...addressForm, recipient_phone: event.target.value })} /></div>
-                      <div className="space-y-2"><Label>CEP *</Label><Input inputMode="numeric" autoComplete="postal-code" maxLength={9} value={addressForm.postal_code} onChange={(event) => setAddressForm({ ...addressForm, postal_code: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-label">Identificação *</Label><Input id="address-label" value={addressForm.label} onChange={(event) => setAddressForm({ ...addressForm, label: event.target.value })} placeholder="Casa, Trabalho…" required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-recipient_name">Destinatário *</Label><Input id="address-recipient_name" autoComplete="name" value={addressForm.recipient_name} onChange={(event) => setAddressForm({ ...addressForm, recipient_name: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-recipient_phone">Telefone</Label><Input id="address-recipient_phone" inputMode="tel" autoComplete="tel" value={addressForm.recipient_phone ?? ""} onChange={(event) => setAddressForm({ ...addressForm, recipient_phone: event.target.value })} /></div>
+                      <div className="space-y-2"><Label htmlFor="address-postal_code">CEP *</Label><Input id="address-postal_code" inputMode="numeric" autoComplete="postal-code" maxLength={9} value={addressForm.postal_code} onChange={(event) => setAddressForm({ ...addressForm, postal_code: event.target.value })} required /></div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-                      <div className="space-y-2"><Label>Logradouro *</Label><Input autoComplete="address-line1" value={addressForm.street} onChange={(event) => setAddressForm({ ...addressForm, street: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label>Número *</Label><Input value={addressForm.number} onChange={(event) => setAddressForm({ ...addressForm, number: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-street">Logradouro *</Label><Input id="address-street" autoComplete="address-line1" value={addressForm.street} onChange={(event) => setAddressForm({ ...addressForm, street: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-number">Número *</Label><Input id="address-number" value={addressForm.number} onChange={(event) => setAddressForm({ ...addressForm, number: event.target.value })} required /></div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-2"><Label>Complemento</Label><Input autoComplete="address-line2" value={addressForm.complement ?? ""} onChange={(event) => setAddressForm({ ...addressForm, complement: event.target.value })} /></div>
-                      <div className="space-y-2"><Label>Bairro *</Label><Input value={addressForm.neighborhood} onChange={(event) => setAddressForm({ ...addressForm, neighborhood: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label>Cidade *</Label><Input autoComplete="address-level2" value={addressForm.city} onChange={(event) => setAddressForm({ ...addressForm, city: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label>UF *</Label><Input autoComplete="address-level1" maxLength={2} value={addressForm.state} onChange={(event) => setAddressForm({ ...addressForm, state: event.target.value.toUpperCase() })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-complement">Complemento</Label><Input id="address-complement" autoComplete="address-line2" value={addressForm.complement ?? ""} onChange={(event) => setAddressForm({ ...addressForm, complement: event.target.value })} /></div>
+                      <div className="space-y-2"><Label htmlFor="address-neighborhood">Bairro *</Label><Input id="address-neighborhood" value={addressForm.neighborhood} onChange={(event) => setAddressForm({ ...addressForm, neighborhood: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-city">Cidade *</Label><Input id="address-city" autoComplete="address-level2" value={addressForm.city} onChange={(event) => setAddressForm({ ...addressForm, city: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><Input id="address-state" autoComplete="address-level1" maxLength={2} value={addressForm.state} onChange={(event) => setAddressForm({ ...addressForm, state: event.target.value.toUpperCase() })} required /></div>
                     </div>
                     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={addressForm.is_default} onChange={(event) => setAddressForm({ ...addressForm, is_default: event.target.checked })} /> Usar como endereço principal</label>
                     <Button type="submit" disabled={savingAddress}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button>

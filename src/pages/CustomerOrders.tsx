@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, LoaderCircle, PackageOpen } from "lucide-react";
@@ -24,6 +25,7 @@ function statusVariant(status: CustomerOrder["status"]): "default" | "secondary"
 }
 
 export default function CustomerOrders() {
+  useDocumentTitle("Meus pedidos");
   const { toast } = useToast();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +77,7 @@ export default function CustomerOrders() {
                         <p className="text-sm text-muted-foreground">Realizado em {formatDateTime(order.created_at)}</p>
                       </div>
                       <div className="flex items-center justify-between gap-4 sm:justify-end">
-                        <span className="font-semibold text-primary">{formatCents(order.total_amount_cents)}</span>
+                        <span className="font-semibold text-primary-text">{formatCents(order.total_amount_cents)}</span>
                         <ChevronRight className="h-5 w-5 text-muted-foreground" />
                       </div>
                     </CardContent>

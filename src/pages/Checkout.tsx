@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -94,6 +95,7 @@ function paymentMessage(result: PaymentResult): { title: string; description: st
 }
 
 export default function Checkout() {
+  useDocumentTitle("Finalizar pedido");
   const { items, clear } = useCart();
   const { toast } = useToast();
   const checkoutKey = useRef(crypto.randomUUID());
@@ -314,7 +316,7 @@ export default function Checkout() {
       <Header />
       <main className="container mx-auto max-w-6xl px-4 py-8 sm:py-12">
         <div className="mb-8">
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">Compra segura</p>
+          <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary-text">Compra segura</p>
           <h1 className="font-artisan text-3xl font-bold sm:text-4xl">Finalizar pedido</h1>
         </div>
 
@@ -369,7 +371,7 @@ export default function Checkout() {
                                 <Label key={option.serviceId} htmlFor={`shipping-${group.producerId}-${option.serviceId}`} className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-muted/30">
                                   <RadioGroupItem id={`shipping-${group.producerId}-${option.serviceId}`} value={String(option.serviceId)} />
                                   <span className="min-w-0 flex-1"><span className="block font-medium">{option.carrier.name} — {option.serviceName}</span><span className="text-sm font-normal text-muted-foreground">{option.deliveryDays === null ? "Prazo informado após a postagem" : `Até ${option.deliveryDays} dias úteis`}</span></span>
-                                  <span className="font-semibold text-primary">{formatCents(option.priceCents)}</span>
+                                  <span className="font-semibold text-primary-text">{formatCents(option.priceCents)}</span>
                                 </Label>
                               ))}
                             </RadioGroup>
@@ -400,7 +402,7 @@ export default function Checkout() {
                             <div className="mx-auto w-fit rounded-xl border bg-white p-4"><QRCodeSVG value={payment.payment.qrCode} size={220} level="M" /></div>
                             <p className="text-sm text-muted-foreground">Leia o QR Code no aplicativo do seu banco ou copie o código.</p>
                             <div className="flex flex-col justify-center gap-2 sm:flex-row"><Button onClick={copyPix}><Copy />Copiar Pix</Button><Button variant="outline" onClick={checkPayment} disabled={busy !== null}>{busy === "status" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Verificar pagamento</Button></div>
-                            {payment.payment.ticketUrl && <a className="text-sm text-primary underline" href={payment.payment.ticketUrl} target="_blank" rel="noreferrer">Abrir instruções do Mercado Pago</a>}
+                            {payment.payment.ticketUrl && <a className="text-sm text-primary-text underline" href={payment.payment.ticketUrl} target="_blank" rel="noreferrer">Abrir instruções do Mercado Pago</a>}
                           </div>
                         ) : (
                           <div className="space-y-4"><p className="text-sm text-muted-foreground">O QR Code será válido durante o período da reserva.</p><Button onClick={payWithPix} disabled={busy !== null} className="w-full" size="lg">{busy === "pix" ? <LoaderCircle className="animate-spin" /> : null}Gerar QR Code Pix</Button></div>
@@ -455,12 +457,12 @@ export default function Checkout() {
                   <div className="space-y-2 border-t pt-4 text-sm">
                     <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100))}</span></div>
                     <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
-                    <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span className="text-primary">{formatCents(session?.order.totalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) + selectedShippingCents)}</span></div>
+                    <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span className="text-primary-text">{formatCents(session?.order.totalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) + selectedShippingCents)}</span></div>
                   </div>
                   {session && !finished && !paymentExpired && <Alert><Clock3 className="h-4 w-4" /><AlertTitle>Estoque reservado</AlertTitle><AlertDescription>Conclua o pagamento até {new Date(session.order.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.</AlertDescription></Alert>}
                   <p className="text-xs text-muted-foreground">
-                    Ao pagar, você concorda com os <Link className="text-primary underline" to="/termos">Termos de Uso</Link> e a{" "}
-                    <Link className="text-primary underline" to="/trocas-e-devolucoes">Política de Trocas e Devoluções</Link>.
+                    Ao pagar, você concorda com os <Link className="text-primary-text underline" to="/termos">Termos de Uso</Link> e a{" "}
+                    <Link className="text-primary-text underline" to="/trocas-e-devolucoes">Política de Trocas e Devoluções</Link>.
                   </p>
                 </CardContent>
               </Card>

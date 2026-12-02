@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
@@ -10,6 +11,7 @@ import { authCallbackUrl } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function ForgotPassword() {
+  useDocumentTitle("Recuperar senha");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -34,7 +36,7 @@ export default function ForgotPassword() {
           <p className="text-sm text-muted-foreground">
             Se houver uma conta para <strong className="text-foreground">{email}</strong>, você receberá as instruções em instantes.
           </p>
-          <Link to="/entrar" className="block text-sm font-medium text-primary hover:underline">Voltar para o login</Link>
+          <Link to="/entrar" className="block text-sm font-medium text-primary-text hover:underline">Voltar para o login</Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -48,7 +50,7 @@ export default function ForgotPassword() {
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting && <LoaderCircle className="animate-spin" />} Enviar link de recuperação
           </Button>
-          <Link to="/entrar" className="block text-center text-sm text-primary hover:underline">Voltar para o login</Link>
+          <Link to="/entrar" className="block text-center text-sm text-primary-text hover:underline">Voltar para o login</Link>
         </form>
       )}
     </AuthCardLayout>

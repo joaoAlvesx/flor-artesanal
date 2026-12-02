@@ -37,11 +37,11 @@ const About = () => {
             </Badge>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-artisan font-bold text-foreground mb-4 sm:mb-6">
               Do Produtor
-              <span className="text-primary"> pra Sua Mesa</span>
+              <span className="text-primary-text"> pra Sua Mesa</span>
             </h2>
             <div className="space-y-6 text-muted-foreground leading-relaxed">
               <p>
-                A <strong className="text-foreground">Gostudumatu</strong> nasceu da vontade de
+                A <strong className="text-foreground">Gostodumatu</strong> nasceu da vontade de
                 facilitar o encontro entre quem faz e quem valoriza o verdadeiro sabor artesanal.
               </p>
               <p>
@@ -82,15 +82,15 @@ const About = () => {
             {/* Stats */}
             <div className="mt-10 sm:mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 text-center">
               <div>
-                <div className="text-3xl font-bold text-primary font-artisan">100%</div>
+                <div className="text-3xl font-bold text-primary-text font-artisan">100%</div>
                 <div className="text-sm text-muted-foreground">Artesanal</div>
               </div>
               <div>
-                <div className="text-3xl font-bold text-primary font-artisan">Local</div>
+                <div className="text-3xl font-bold text-primary-text font-artisan">Local</div>
                 <div className="text-sm text-muted-foreground">Jardim/MS</div>
               </div>
               <div>
-                <div className="text-3xl font-bold text-primary font-artisan">Direto</div>
+                <div className="text-3xl font-bold text-primary-text font-artisan">Direto</div>
                 <div className="text-sm text-muted-foreground">do Produtor</div>
               </div>
             </div>

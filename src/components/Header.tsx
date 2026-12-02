@@ -69,30 +69,30 @@ const Header = () => {
                 <div className="flex items-center space-x-2 px-5 h-16 border-b border-border/50">
                   <img
                     src={logoHeader}
-                    alt="Emblema Gostudumatu"
+                    alt="Emblema Gostodumatu"
                     className="h-9 w-auto object-contain"
                   />
                   <span className="font-artisan text-xl font-bold text-foreground">
-                    Gosto<span className="text-primary">dumatu</span>
+                    Gosto<span className="text-primary-text">dumatu</span>
                   </span>
                 </div>
                 <nav className="flex flex-col py-4 px-3 gap-1">
                   {navLinks.map((link) => (
                     <SheetClose asChild key={link.href}>
-                      <a
-                        href={link.href}
+                      <Link
+                        to={link.href}
                         onClick={handleNavClick}
-                        className="flex items-center px-4 py-3 rounded-md text-base font-medium text-foreground/80 hover:bg-muted hover:text-primary transition-colors"
+                        className="flex items-center px-4 py-3 rounded-md text-base font-medium text-foreground/80 hover:bg-muted hover:text-primary-text transition-colors"
                       >
                         {link.label}
-                      </a>
+                      </Link>
                     </SheetClose>
                   ))}
                   <SheetClose asChild>
                     <Link
                       to={user ? "/minha-conta" : "/entrar"}
                       onClick={handleNavClick}
-                      className="flex items-center gap-2 px-4 py-3 rounded-md text-base font-medium text-foreground/80 hover:bg-muted hover:text-primary transition-colors"
+                      className="flex items-center gap-2 px-4 py-3 rounded-md text-base font-medium text-foreground/80 hover:bg-muted hover:text-primary-text transition-colors"
                     >
                       {user ? <UserRound className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
                       {user ? "Minha conta" : "Entrar"}
@@ -100,7 +100,7 @@ const Header = () => {
                   </SheetClose>
                 </nav>
                 <div className="mt-auto px-5 py-4 border-t border-border/50 text-xs text-muted-foreground">
-                  © {new Date().getFullYear()} Gostudumatu
+                  © {new Date().getFullYear()} Gostodumatu
                 </div>
               </SheetContent>
             </Sheet>
@@ -112,11 +112,11 @@ const Header = () => {
             >
               <img
                 src={logoHeader}
-                alt="Emblema Gostudumatu"
+                alt="Emblema Gostodumatu"
                 className="h-9 w-auto object-contain -ml-2 transition-transform group-hover:scale-105"
               />
-              <span className="font-artisan text-lg font-bold text-foreground whitespace-nowrap">
-                Gosto<span className="text-primary">dumatu</span>
+              <span className="hidden min-[400px]:inline font-artisan text-lg font-bold text-foreground whitespace-nowrap">
+                Gosto<span className="text-primary-text">dumatu</span>
               </span>
             </Link>
 
@@ -169,24 +169,24 @@ const Header = () => {
             >
               <img
                 src={logoHeader}
-                alt="Emblema Gostudumatu"
+                alt="Emblema Gostodumatu"
                 className="h-12 w-auto object-contain -ml-6 transition-transform group-hover:scale-105"
               />
               <span className="font-artisan text-2xl font-bold text-foreground whitespace-nowrap">
-                Gosto<span className="text-primary">dumatu</span>
+                Gosto<span className="text-primary-text">dumatu</span>
               </span>
             </Link>
 
             {/* Nav centralizada (absoluta no meio) */}
             <nav className="flex items-center space-x-8 text-sm font-medium absolute left-1/2 -translate-x-1/2">
               {navLinks.map((link) => (
-                <a
+                <Link
                   key={link.href}
-                  href={link.href}
-                  className="transition-colors hover:text-primary text-foreground/80"
+                  to={link.href}
+                  className="transition-colors hover:text-primary-text text-foreground/80"
                 >
                   {link.label}
-                </a>
+                </Link>
               ))}
             </nav>
 

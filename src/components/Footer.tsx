@@ -1,15 +1,7 @@
 import { Link } from "react-router-dom";
 import { LEGAL } from "@/lib/legal";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { 
-  Facebook, 
-  Instagram, 
-  Mail, 
-  MapPin, 
-  Phone, 
-  MessageCircle 
-} from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -27,53 +19,43 @@ const Footer = () => {
               Comida artesanal feita por produtores locais de Jardim/MS. Do produtor
               direto pra sua mesa, com o sabor de verdade da roça.
             </p>
-            <div className="flex items-center space-x-3">
-              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                <Facebook className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                <Instagram className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                <MessageCircle className="h-5 w-5" />
-              </Button>
-            </div>
+            {/* Recolocar aqui os perfis reais como <a href="…" target="_blank" rel="noopener noreferrer" aria-label="…">. */}
           </div>
 
           {/* Quick Links */}
           <div className="space-y-4">
             <h4 className="font-semibold text-foreground">Navegação</h4>
             <div className="space-y-2">
-              <a href="#home" className="block text-muted-foreground hover:text-primary transition-organic">
+              <Link to="/#home" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Início
-              </a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">
+              </Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Produtos
-              </a>
-              <a href="#sobre" className="block text-muted-foreground hover:text-primary transition-organic">
+              </Link>
+              <Link to="/#sobre" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Nossa História
-              </a>
-              <a href="#contato" className="block text-muted-foreground hover:text-primary transition-organic">
+              </Link>
+              <Link to="/#contato" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Contato
-              </a>
+              </Link>
             </div>
           </div>
 
-          {/* Categories */}
+          {/* Ainda não há filtro por categoria. Todos os links abrem a seção de produtos. */}
           <div className="space-y-4">
             <h4 className="font-semibold text-foreground">Categorias</h4>
             <div className="space-y-2">
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Mel</a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Doce de Leite</a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Queijos</a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Geleias e Compotas</a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Rapadura e Melado</a>
-              <a href="#produtos" className="block text-muted-foreground hover:text-primary transition-organic">Bebidas Artesanais</a>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Mel</Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Doce de Leite</Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Queijos</Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Geleias e Compotas</Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Rapadura e Melado</Link>
+              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Bebidas Artesanais</Link>
             </div>
           </div>
 
           {/* Contact */}
-          <div className="space-y-4">
+          <div id="contato" className="space-y-4">
             <h4 className="font-semibold text-foreground">Contato</h4>
             <div className="space-y-3">
               <div className="flex items-center space-x-3 text-muted-foreground">
@@ -103,13 +85,13 @@ const Footer = () => {
             <p className="text-xs text-muted-foreground">Privacidade: <a href={`mailto:${LEGAL.emailPrivacidade}`}>{LEGAL.emailPrivacidade}</a></p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <Link to="/privacidade" className="hover:text-primary transition-organic">
+            <Link to="/privacidade" className="hover:text-primary-text transition-organic">
               Política de Privacidade
             </Link>
-            <Link to="/termos" className="hover:text-primary transition-organic">
+            <Link to="/termos" className="hover:text-primary-text transition-organic">
               Termos de Uso
             </Link>
-            <Link to="/trocas-e-devolucoes" className="hover:text-primary transition-organic">
+            <Link to="/trocas-e-devolucoes" className="hover:text-primary-text transition-organic">
               Trocas e Devoluções
             </Link>
           </div>

@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
@@ -12,6 +13,7 @@ import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
+  useDocumentTitle(mode === "signup" ? "Cadastro" : "Entrar");
   const { user, loading: sessionLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -81,7 +83,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           <Button variant="outline" className="w-full" onClick={() => setConfirmationSent(false)}>
             Usar outro e-mail
           </Button>
-          <Link to="/entrar" className="block text-sm text-primary hover:underline">Voltar para o login</Link>
+          <Link to="/entrar" className="block text-sm text-primary-text hover:underline">Voltar para o login</Link>
         </div>
       </AuthCardLayout>
     );
@@ -125,7 +127,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="customer-password">Senha</Label>
-              {!isSignup && <Link to="/recuperar-senha" className="text-xs text-primary hover:underline">Esqueci minha senha</Link>}
+              {!isSignup && <Link to="/recuperar-senha" className="text-xs text-primary-text hover:underline">Esqueci minha senha</Link>}
             </div>
             <Input
               id="customer-password"
@@ -146,7 +148,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
 
         <p className="text-center text-sm text-muted-foreground">
           {isSignup ? "Já possui uma conta?" : "Ainda não possui uma conta?"}{" "}
-          <Link to={isSignup ? "/entrar" : "/cadastro"} className="font-medium text-primary hover:underline">
+          <Link to={isSignup ? "/entrar" : "/cadastro"} className="font-medium text-primary-text hover:underline">
             {isSignup ? "Entrar" : "Criar conta"}
           </Link>
         </p>

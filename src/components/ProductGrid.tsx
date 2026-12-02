@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Heart, ShoppingCart, Star, X, Store } from "lucide-react";
+import { Heart, ShoppingCart, Star, Store } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadProducts, formatPrice, type Product } from "@/lib/products";
 import { loadProducers, type Producer } from "@/lib/producers";
@@ -78,7 +78,7 @@ const ProductGrid = () => {
         <div className="text-center mb-10 sm:mb-16">
           <Badge variant="secondary" className="mb-4">Nossos Produtos</Badge>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-artisan font-bold text-foreground mb-4 sm:mb-6">
-            Sabores do<span className="text-primary"> Nosso Chão</span>
+            Sabores do<span className="text-primary-text"> Nosso Chão</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Produtos artesanais feitos com receitas de família por produtores locais de Jardim/MS.
@@ -89,7 +89,7 @@ const ProductGrid = () => {
           <div className="text-center py-12 bg-card/40 rounded-xl border border-border/40 max-w-lg mx-auto">
             <p className="text-muted-foreground text-base mb-2">Nenhum produto cadastrado no momento.</p>
             <p className="text-xs text-muted-foreground">
-              Acesse a área <Link to="/admin" className="text-primary underline">/admin</Link> para cadastrar produtos e vinculá-los aos produtores.
+              Acesse a área <Link to="/admin" className="text-primary-text underline">/admin</Link> para cadastrar produtos e vinculá-los aos produtores.
             </p>
           </div>
         ) : (
@@ -129,6 +129,7 @@ const ProductGrid = () => {
                         variant="ghost"
                         size="icon"
                         className="absolute top-3 right-3 bg-background/80 hover:bg-background text-foreground z-10"
+                        aria-label={isFav ? `Remover ${product.name} dos favoritos` : `Favoritar ${product.name}`}
                         onClick={(e) => handleWishlist(product, e)}
                       >
                         <Heart 
@@ -138,10 +139,9 @@ const ProductGrid = () => {
                         />
                       </Button>
 
-                      <div className="absolute inset-0 bg-foreground/20 opacity-0 group-hover:opacity-100 transition-organic flex items-center justify-center">
+                      <div className="absolute inset-0 bg-foreground/20 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-organic flex items-center justify-center">
                         <Button
                           className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                          onClick={(e) => handleAddToCart(product, e)}
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" />
                           Visualizar Detalhes
@@ -154,7 +154,7 @@ const ProductGrid = () => {
                         <Link 
                           to={`/produtor/${producer.slug}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1.5 text-xs text-primary font-medium hover:underline mb-2 bg-primary/10 px-2.5 py-1 rounded-full"
+                          className="inline-flex items-center gap-1.5 text-xs text-primary-text font-medium hover:underline mb-2 bg-primary/10 px-2.5 py-1 rounded-full"
                         >
                           <Store className="h-3.5 w-3.5" />
                           <span>{producer.name}</span>
@@ -177,14 +177,14 @@ const ProductGrid = () => {
                   <CardContent className="p-6 pt-0">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
-                        <span className="text-2xl font-bold text-primary">{formatPrice(product.price)}</span>
+                        <span className="text-2xl font-bold text-primary-text">{formatPrice(product.price)}</span>
                         {product.originalPrice && (
                           <span className="text-sm text-muted-foreground line-through">
                             {formatPrice(product.originalPrice)}
                           </span>
                         )}
                       </div>
-                      <Button size="sm" variant="outline" onClick={(e) => handleAddToCart(product, e)}>
+                      <Button size="sm" variant="outline" aria-label={`Adicionar ${product.name} ao carrinho`} onClick={(e) => handleAddToCart(product, e)}>
                         <ShoppingCart className="h-4 w-4" />
                       </Button>
                     </div>
@@ -202,31 +202,29 @@ const ProductGrid = () => {
             const imagesArray = getImagesArray(selectedProduct.image);
 
             return (
-              <DialogContent className="max-w-xl w-[calc(100%-2rem)] bg-card/95 border border-border/80 text-foreground rounded-lg p-0 overflow-hidden shadow-2xl">
+              <DialogContent
+                closeButtonClassName="z-50 grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground opacity-100 hover:bg-background"
+                className="max-w-xl w-[calc(100%-2rem)] bg-card/95 border border-border/80 text-foreground rounded-lg p-0 overflow-hidden shadow-2xl">
                 <div className="relative bg-muted">
                   <img 
                     src={imagesArray[currentImgIdx] || ""} 
                     alt={selectedProduct.name} 
                     className="w-full aspect-[4/3] object-cover"
                   />
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setSelectedProduct(null)}
-                    className="absolute top-4 right-4 bg-background/80 hover:bg-background text-foreground rounded-full h-8 w-8 z-50"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
 
                   {imagesArray.length > 1 && (
                     <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-2 bg-background/60 backdrop-blur-sm p-1.5 rounded-md z-40">
                       {imagesArray.map((img, idx) => (
-                        <img
+                        <button
                           key={idx}
-                          src={img}
+                          type="button"
+                          aria-label={`Ver foto ${idx + 1} de ${imagesArray.length}`}
+                          aria-pressed={currentImgIdx === idx}
                           onClick={() => setCurrentImgIdx(idx)}
-                          className={`w-10 h-10 object-cover rounded cursor-pointer border-2 transition-all ${currentImgIdx === idx ? 'border-primary scale-105' : 'border-transparent opacity-80 hover:opacity-100'}`}
-                        />
+                          className={`w-10 h-10 overflow-hidden rounded border-2 transition-all ${currentImgIdx === idx ? 'border-primary scale-105' : 'border-transparent opacity-80 hover:opacity-100'}`}
+                        >
+                          <img src={img} alt={`${selectedProduct.name}, foto ${idx + 1}`} className="h-full w-full object-cover" />
+                        </button>
                       ))}
                     </div>
                   )}
@@ -240,7 +238,7 @@ const ProductGrid = () => {
                       <Link 
                         to={`/produtor/${producer.slug}`}
                         onClick={() => setSelectedProduct(null)}
-                        className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary px-2.5 py-0.5 rounded-full hover:underline font-medium"
+                        className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary-text px-2.5 py-0.5 rounded-full hover:underline font-medium"
                       >
                         <Store className="h-3 w-3" />
                         <span>{producer.name}</span>
@@ -258,7 +256,7 @@ const ProductGrid = () => {
 
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-6 border-t border-border/50">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold text-primary">{formatPrice(selectedProduct.price)}</span>
+                      <span className="text-2xl sm:text-3xl font-bold text-primary-text">{formatPrice(selectedProduct.price)}</span>
                       {selectedProduct.originalPrice && (
                         <span className="text-base text-muted-foreground line-through">
                           {formatPrice(selectedProduct.originalPrice)}

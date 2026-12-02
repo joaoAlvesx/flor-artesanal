@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
@@ -8,6 +9,7 @@ import { safeRedirectPath } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function AuthCallback() {
+  useDocumentTitle("Confirmar acesso");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [errorMessage, setErrorMessage] = useState("");

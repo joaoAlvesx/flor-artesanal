@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, LoaderCircle, MapPin, PackageOpen, ReceiptText } from "lucide-react";
@@ -39,6 +40,7 @@ function statusVariant(status: CustomerOrder["status"]): "default" | "secondary"
 export default function CustomerOrderDetail() {
   const { id = "" } = useParams();
   const [order, setOrder] = useState<CustomerOrder | null>(null);
+  useDocumentTitle(order ? `Pedido #${order.order_number}` : "Pedido");
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -97,7 +99,7 @@ export default function CustomerOrderDetail() {
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Subtotal</span><span>{formatCents(order.subtotal_amount_cents)}</span></div>
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Frete</span><span>{formatCents(order.shipping_amount_cents)}</span></div>
                     {order.discount_amount_cents > 0 && <div className="flex justify-between gap-8"><span className="text-muted-foreground">Desconto</span><span>− {formatCents(order.discount_amount_cents)}</span></div>}
-                    <div className="flex justify-between gap-8 border-t pt-2 text-base font-semibold"><span>Total</span><span className="text-primary">{formatCents(order.total_amount_cents)}</span></div>
+                    <div className="flex justify-between gap-8 border-t pt-2 text-base font-semibold"><span>Total</span><span className="text-primary-text">{formatCents(order.total_amount_cents)}</span></div>
                   </div>
                 </CardContent>
               </Card>

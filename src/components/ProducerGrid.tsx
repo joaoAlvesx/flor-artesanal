@@ -28,7 +28,7 @@ const ProducerGrid = () => {
         <div className="text-center mb-10 sm:mb-16">
           <Badge variant="secondary" className="mb-4">Quem Faz Nossos Sabores</Badge>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-artisan font-bold text-foreground mb-4 sm:mb-6">
-            Nossos <span className="text-primary">Produtores Locais</span>
+            Nossos <span className="text-primary-text">Produtores Locais</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Conheça as famílias e propriedades rurais que produzem com carinho as delícias da nossa terra.
@@ -56,7 +56,7 @@ const ProducerGrid = () => {
                 </h3>
 
                 {producer.location && (
-                  <div className="flex items-center gap-1 text-xs text-primary mb-3">
+                  <div className="flex items-center gap-1 text-xs text-primary-text mb-3">
                     <MapPin className="h-3 w-3" />
                     <span>{producer.location}</span>
                   </div>
@@ -66,12 +66,12 @@ const ProducerGrid = () => {
                   {producer.bio || "Sem biografia cadastrada."}
                 </p>
 
-                <Link to={`/produtor/${producer.slug}`} className="w-full mt-auto">
-                  <Button variant="outline" className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                <Button asChild variant="outline" className="mt-auto w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <Link to={`/produtor/${producer.slug}`}>
                     Ver História e Produtos
                     <ArrowRight className="h-4 w-4 ml-2" />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           ))}

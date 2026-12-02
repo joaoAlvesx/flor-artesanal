@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
@@ -70,6 +71,7 @@ async function cleanupCatalogImages(urls: string[]): Promise<void> {
 }
 
 const Admin = () => {
+  useDocumentTitle("Painel");
   const { toast } = useToast();
   
   // Estados de Sessão / Usuário Logado
@@ -611,7 +613,7 @@ const Admin = () => {
                 />
               </div>
               <Button type="submit" className="w-full">Entrar</Button>
-              <Link to="/" className="block text-center text-sm text-muted-foreground hover:text-primary pt-2">
+              <Link to="/" className="block text-center text-sm text-muted-foreground hover:text-primary-text pt-2">
                 ← Voltar ao site público
               </Link>
             </form>
@@ -712,7 +714,7 @@ const Admin = () => {
                         onChange={(e) => setProductForm({ ...productForm, producerId: e.target.value })}
                         className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm"
                       >
-                        <option value="">Nenhum / Próprio da Gostudumatu</option>
+                        <option value="">Nenhum / Próprio da Gostodumatu</option>
                         {producers.map((p) => (
                           <option key={p.id} value={p.id}>{p.name}</option>
                         ))}
@@ -824,8 +826,9 @@ const Admin = () => {
                             <img src={img} alt="preview" className="w-full h-20 object-cover rounded-md border border-border" />
                             <button
                               type="button"
+                              aria-label={`Remover foto ${idx + 1} do produto`}
                               onClick={() => setProductForm(f => ({ ...f, image: f.image.filter((_, i) => i !== idx) }))}
-                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity text-xs"
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -840,11 +843,12 @@ const Admin = () => {
                             <img src={previewUrl} alt="Nova imagem" className="w-full h-20 object-cover rounded-md border border-primary/50" />
                             <button
                               type="button"
+                              aria-label={`Remover nova foto ${idx + 1} do produto`}
                               onClick={() => setPendingProductImages((current) => {
                                 URL.revokeObjectURL(current[idx].previewUrl);
                                 return current.filter((_, imageIndex) => imageIndex !== idx);
                               })}
-                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity text-xs"
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -887,14 +891,14 @@ const Admin = () => {
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">{p.category}</p>
-                        <p className="text-primary font-semibold text-sm">{formatPrice(p.price)}</p>
+                        <p className="text-primary-text font-semibold text-sm">{formatPrice(p.price)}</p>
                         <p className="text-xs text-muted-foreground">Estoque: {p.stockQuantity}</p>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => handleProductEdit(p)}>
+                        <Button size="icon" variant="ghost" aria-label={`Editar produto ${p.name}`} onClick={() => handleProductEdit(p)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => handleProductDelete(p.id)}>
+                        <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir produto ${p.name}`} onClick={() => handleProductDelete(p.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -1014,7 +1018,7 @@ const Admin = () => {
                           <h4 className="font-medium">{p.name}</h4>
                           <p className="text-xs text-muted-foreground">{p.location || "Sem local"}</p>
                         </div>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteProducer(p.id).then(() => checkSession())}>
+                        <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir produtor ${p.name}`} onClick={() => deleteProducer(p.id).then(() => checkSession())}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
