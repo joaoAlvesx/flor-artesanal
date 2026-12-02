@@ -43,12 +43,12 @@ Deno.test("segredo do webhook é obrigatório mesmo no mock", () => {
   });
 });
 
-Deno.test("modo test exige credencial TEST- e production recusa TEST-", () => {
+Deno.test("modo test aceita TEST- e APP_USR- (usuário de teste); production recusa TEST-", () => {
   withEnv({ SUPABASE_URL: hosted, MERCADOPAGO_ENV: "test", MERCADOPAGO_ACCESS_TOKEN: "TEST-123", ...credentials }, () => {
     assertEquals(mercadoPagoConfig().environment, "test");
   });
   withEnv({ SUPABASE_URL: hosted, MERCADOPAGO_ENV: "test", MERCADOPAGO_ACCESS_TOKEN: "APP_USR-123", ...credentials }, () => {
-    assertThrows(() => mercadoPagoConfig(), Error, "não combinam");
+    assertEquals(mercadoPagoConfig().environment, "test");
   });
   withEnv({ SUPABASE_URL: hosted, MERCADOPAGO_ENV: "production", MERCADOPAGO_ACCESS_TOKEN: "TEST-123", ...credentials }, () => {
     assertThrows(() => mercadoPagoConfig(), Error, "não combinam");

@@ -61,8 +61,9 @@ export function mercadoPagoConfig() {
   const accessToken = mock
     ? Deno.env.get("MERCADOPAGO_ACCESS_TOKEN")?.trim() || "TEST-mock-access-token"
     : requiredEnvironment("MERCADOPAGO_ACCESS_TOKEN");
-  // A fixture de Pix de R$ 50 só vale em test; com credencial real ela quitaria qualquer pedido com R$ 50.
-  if ((environment === "test") !== accessToken.startsWith("TEST-")) {
+  // Credencial TEST- nunca vale em production. O inverso não dá para travar: usuários de teste do MP usam APP_USR-.
+  // shortcut: em test, um token APP_USR- real faria a fixture de Pix de R$ 50 quitar qualquer pedido; trocar ENV e token juntos no lançamento.
+  if (environment === "production" && accessToken.startsWith("TEST-")) {
     throw new MercadoPagoError(
       "MERCADOPAGO_TEST_MODE_FORBIDDEN",
       "MERCADOPAGO_ENV e o tipo da credencial do Mercado Pago não combinam.",
