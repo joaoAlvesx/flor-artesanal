@@ -40,8 +40,12 @@ async function main() {
   const admin = await authenticatedClient(status.API_URL, publicKey, "admin@local.test");
   const producer = await authenticatedClient(status.API_URL, publicKey, "produtor@local.test");
 
-  const { data: catalog, error: catalogError } = await anonymous.from("products").select("id");
-  assert(!catalogError && (catalog?.length ?? 0) >= 2, "catálogo possui leitura pública");
+  for (const table of ["products", "producers"]) {
+    const catalog = await anonymous.from("catalog_" + table).select("id");
+    assert(!catalog.error && catalog.data.length >= 2, "vitrine pública de " + table);
+    const direct = await anonymous.from(table).select("id");
+    assert(direct.error ? direct.error.code === "42501" : direct.data.length === 0, "leitura direta bloqueada em " + table);
+  }
 
   const { data: adminRole, error: adminRoleError } = await admin.rpc("has_role", { required_role: "super_admin" });
   assert(!adminRoleError && adminRole === true, "super admin vem da tabela protegida user_roles");
@@ -113,7 +117,8 @@ async function main() {
     .from("catalog-images")
     .upload(forbiddenPath, new Blob([new Uint8Array([1, 2, 3])], { type: "image/webp" }));
   assert(Boolean(forbiddenUploadError), "Storage bloqueia upload na pasta de outro produtor");
-  await producer.storage.from("catalog-images").remove([ownPath]);
+  const removed = await producer.storage.from("catalog-images").remove([ownPath]);
+  assert(!removed.error && removed.data?.length === 1, "produtor remove a própria imagem do Storage");
 
   const { data: functionData, error: functionError } = await admin.functions.invoke("create-producer", {
     body: {
@@ -134,27 +139,12 @@ async function main() {
     category: "Teste local",
     producer_id: OWN_PRODUCER_ID,
   });
-  if (legacyInsertError) throw legacyInsertError;
+  assert(legacyInsertError?.message === "EXTERNAL_IMAGE_NOT_ALLOWED", "banco recusa novas imagens Base64");
 
   const { data: migrationData, error: migrationError } = await admin.functions.invoke("migrate-catalog-images", {
     body: { dryRun: false, limit: 500 },
   });
-  assert(!migrationError && migrationData?.migratedImages >= 1, "migração move imagens Base64 para o Storage");
-
-  const { data: migratedProduct, error: migratedReadError } = await service
-    .from("products")
-    .select("image")
-    .eq("id", MIGRATION_PRODUCT_ID)
-    .single();
-  assert(
-    !migratedReadError && migratedProduct.image.every((url) => !url.startsWith("data:image/") && url.includes("/storage/v1/object/public/catalog-images/")),
-    "banco mantém somente URLs após a migração",
-  );
-
-  const migratedPathMarker = "/storage/v1/object/public/catalog-images/";
-  const migratedPath = decodeURIComponent(migratedProduct.image[0].split(migratedPathMarker)[1]);
-  const { error: migratedDeleteError } = await producer.storage.from("catalog-images").remove([migratedPath]);
-  assert(!migratedDeleteError, "produtor administra a imagem legada migrada para sua pasta");
+  assert(!migrationError && migrationData?.failures?.length === 0, "migração percorre o catálogo sem falhas");
 
   const { data: products, error: productsError } = await service.from("products").select("image");
   assert(
