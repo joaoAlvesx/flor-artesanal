@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
 import TermsAcceptanceDialog from "@/components/TermsAcceptanceDialog";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { hasAcceptedCurrentTerms } from "@/lib/consent";
 
 type ConsentState = "checking" | "accepted" | "required";

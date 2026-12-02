@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { LogOut, MapPinHouse, PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { cn } from "@/lib/utils";
 
 export default function CustomerAccountNavigation({ active }: { active: "account" | "orders" }) {

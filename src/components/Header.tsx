@@ -9,9 +9,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Menu, ShoppingCart, Heart, LogIn, UserRound } from "lucide-react";
-import { useCart } from "@/context/CartContext";
-import { useWishlist } from "@/context/WishlistContext";
-import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/useCart";
+import { useWishlist } from "@/context/useWishlist";
+import { useAuth } from "@/context/useAuth";
 import logoHeader from "@/assets/logo.svg";
 
 const navLinks = [

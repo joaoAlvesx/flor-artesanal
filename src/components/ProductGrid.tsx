@@ -8,8 +8,8 @@ import { Heart, ShoppingCart, Star, Store } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadCatalogProducts, formatPrice, type CatalogProduct as Product } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
-import { useCart } from "@/context/CartContext";
-import { useWishlist } from "@/context/WishlistContext";
+import { useCart } from "@/context/useCart";
+import { useWishlist } from "@/context/useWishlist";
 
 const ProductGrid = () => {
   const { toast } = useToast();

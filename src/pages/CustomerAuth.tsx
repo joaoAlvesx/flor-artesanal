@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
 import { LEGAL } from "@/lib/legal";
 import { supabase } from "@/integrations/supabase/client";

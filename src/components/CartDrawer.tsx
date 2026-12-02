@@ -1,7 +1,7 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Minus, Plus, Trash2, CreditCard } from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { useCart } from "@/context/useCart";
 import { formatPrice } from "@/lib/products";
 import { useNavigate } from "react-router-dom";
 

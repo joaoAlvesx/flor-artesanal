@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { challengeUrl, paymentPageUrl } from "@/lib/paymentUrl";
-import { useCart } from "@/context/CartContext";
+import { useCart } from "@/context/useCart";
 import { useToast } from "@/hooks/use-toast";
 import {
   CheckoutApiError,

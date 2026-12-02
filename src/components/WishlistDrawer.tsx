@@ -2,11 +2,11 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, Trash2 } from "lucide-react";
-import { useWishlist } from "@/context/WishlistContext";
-import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/useWishlist";
+import { useCart } from "@/context/useCart";
 import { formatPrice } from "@/lib/products";
 import { useToast } from "@/hooks/use-toast";
-import type { Product as WishlistProduct } from "@/context/WishlistContext";
+import type { Product as WishlistProduct } from "@/context/useWishlist";
 import type { CatalogProduct } from "@/lib/products";
 
 const WishlistDrawer = () => {

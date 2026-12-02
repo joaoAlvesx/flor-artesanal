@@ -1,26 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
+import { CartContext, type CartItem, type CartContextValue } from "./useCart";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
 import { toast } from "@/hooks/use-toast";
 import { loadCatalogProducts, type CatalogProduct as Product } from "@/lib/products";
 import { readMigratedItem } from "@/lib/storageMigration";
 
-export type CartItem = { product: Product; quantity: number };
 
-type CartContextValue = {
-  items: CartItem[];
-  isOpen: boolean;
-  openCart: () => void;
-  catalogState: "loading" | "ready" | "error";
-  refreshCart: () => Promise<void>;
-  closeCart: () => void;
-  addItem: (product: Product) => void;
-  removeItem: (id: string) => void;
-  updateQuantity: (id: string, qty: number) => void;
-  clear: () => void;
-  total: number;
-  count: number;
-};
-
-const CartContext = createContext<CartContextValue | undefined>(undefined);
 const STORAGE_KEY = "gostodumatu:cart";
 const LEGACY_KEY = "gostodomato:cart"; // chave antiga, mantida só para migrar os dados
 
@@ -119,10 +103,4 @@ export function CartProvider({ children }: { children: ReactNode }) {
       {children}
     </CartContext.Provider>
   );
-}
-
-export function useCart() {
-  const ctx = useContext(CartContext);
-  if (!ctx) throw new Error("useCart must be used within CartProvider");
-  return ctx;
 }

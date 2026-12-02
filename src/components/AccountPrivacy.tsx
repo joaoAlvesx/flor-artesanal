@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
-import { useWishlist } from "@/context/WishlistContext";
+import { useAuth } from "@/context/useAuth";
+import { useCart } from "@/context/useCart";
+import { useWishlist } from "@/context/useWishlist";
 import { useToast } from "@/hooks/use-toast";
 import { deleteAccount, downloadAccountData } from "@/lib/account";
 

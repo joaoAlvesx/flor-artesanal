@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { ArrowLeft, MapPin, Store, ShoppingCart, Star } from "lucide-react";
 import { loadProducerBySlug, type Producer } from "@/lib/producers";
 import { loadCatalogProducts, formatPrice, type CatalogProduct as Product } from "@/lib/products";
-import { useCart } from "@/context/CartContext";
+import { useCart } from "@/context/useCart";
 import { useToast } from "@/hooks/use-toast";
 
 const ProducerDetail = () => {
