@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import type { Product } from "@/lib/products";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
+import { toast } from "@/hooks/use-toast";
+import { loadProducts, type Product } from "@/lib/products";
 import { readMigratedItem } from "@/lib/storageMigration";
 
 export type CartItem = { product: Product; quantity: number };
@@ -8,6 +9,8 @@ type CartContextValue = {
   items: CartItem[];
   isOpen: boolean;
   openCart: () => void;
+  catalogState: "loading" | "ready" | "error";
+  refreshCart: () => Promise<void>;
   closeCart: () => void;
   addItem: (product: Product) => void;
   removeItem: (id: string) => void;
@@ -31,6 +34,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   });
   const [isOpen, setIsOpen] = useState(false);
+
+  const [catalogState, setCatalogState] = useState<CartContextValue["catalogState"]>("loading");
+  const latestItems = useRef(items);
+  const revision = useRef(0);
+  useLayoutEffect(() => { latestItems.current = items; }, [items]);
+
+  const refreshCart = useCallback(async () => {
+    const request = ++revision.current;
+    const ids = new Set(latestItems.current.map(item => item.product.id));
+    setCatalogState("loading");
+    try {
+      const products = ids.size ? await loadProducts(undefined, [...ids]) : [];
+      if (request !== revision.current) return;
+      const available = new Map(products.filter(p => p.checkoutStatus === "available").map(p => [p.id, p]));
+      const removed = latestItems.current.filter(item => ids.has(item.product.id) && !available.has(item.product.id));
+      setItems(current => current.flatMap(item => {
+        if (!ids.has(item.product.id)) return [item];
+        const product = available.get(item.product.id);
+        return product ? [{ product, quantity: item.quantity }] : [];
+      }));
+      setCatalogState("ready");
+      if (removed.length) toast({ title: "Produtos indisponíveis removidos do carrinho", description: removed.map(item => item.product.name).join(", ") });
+    } catch {
+      if (request === revision.current) setCatalogState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) void refreshCart();
+  }, [isOpen, refreshCart]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -68,7 +101,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       value={{
         items,
         isOpen,
-        openCart: () => setIsOpen(true),
+        openCart: () => {
+          if (!isOpen) setCatalogState("loading");
+          setIsOpen(true);
+        },
+        catalogState,
+        refreshCart,
         closeCart: () => setIsOpen(false),
         addItem,
         removeItem,

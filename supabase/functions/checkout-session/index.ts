@@ -99,7 +99,8 @@ Deno.serve(async (request) => {
       admin.from("customer_addresses").select("*").eq("id", body.addressId).eq("customer_id", user.id).maybeSingle(),
     ]);
     if (profileError || addressError) throw new CheckoutError("CUSTOMER_RELOAD_FAILED", "Não foi possível carregar seus dados.", 500);
-    if (!profile || !address) throw new CheckoutError("CUSTOMER_DATA_REQUIRED", "Complete seus dados e escolha um endereço de entrega.", 409);
+    if (!address) throw new CheckoutError("ADDRESS_NOT_FOUND", "Escolha um endereço de entrega válido.", 409);
+    if (!profile) throw new CheckoutError("CUSTOMER_DATA_REQUIRED", "Complete nome, telefone e CPF/CNPJ em Minha conta antes de pagar.", 409);
 
     const phone = digits(profile.phone);
     const taxId = digits(profile.tax_id);

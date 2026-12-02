@@ -38,7 +38,7 @@ export async function loadProducers(): Promise<Producer[]> {
     if (error) throw error;
     return (data ?? []).map(toProducer);
   } catch (error) {
-    console.error("Erro ao carregar produtores:", error);
+    console.error("Erro ao carregar produtores.");
     return [];
   }
 }
@@ -49,7 +49,7 @@ export async function loadProducerBySlug(slug: string): Promise<Producer | null>
     if (error) throw error;
     return toProducer(data);
   } catch (error) {
-    console.error("Erro ao carregar produtor por slug:", error);
+    console.error("Erro ao carregar produtor por slug.");
     return null;
   }
 }
@@ -60,7 +60,7 @@ export async function loadProducerByUserId(userId: string): Promise<Producer | n
     if (error) throw error;
     return toProducer(data);
   } catch (error) {
-    console.error("Erro ao buscar loja do usuário logado:", error);
+    console.error("Erro ao buscar loja do usuário logado.");
     return null;
   }
 }
@@ -79,7 +79,7 @@ export async function createProducerWithAccount(
     window.dispatchEvent(new Event("producers:updated"));
     return { success: true, producer: toProducer(data.producer) };
   } catch (error) {
-    console.error("Erro ao criar conta de produtor:", error);
+    console.error("Erro ao criar conta de produtor.");
     return {
       success: false,
       message: error instanceof Error ? error.message : "Falha ao cadastrar produtor",
@@ -108,7 +108,7 @@ export async function saveProducer(
     window.dispatchEvent(new Event("producers:updated"));
     return true;
   } catch (error) {
-    console.error("Erro ao salvar produtor:", error);
+    console.error("Erro ao salvar produtor.");
     return false;
   }
 }
@@ -129,14 +129,14 @@ export async function deleteProducer(id: string): Promise<boolean> {
       try {
         await deleteCatalogImages([producer.image]);
       } catch (storageError) {
-        console.error("Produtor removido, mas houve falha ao limpar sua imagem:", storageError);
+        console.error("Produtor removido, mas houve falha ao limpar sua imagem.");
       }
     }
 
     window.dispatchEvent(new Event("producers:updated"));
     return true;
   } catch (error) {
-    console.error("Erro ao deletar produtor:", error);
+    console.error("Erro ao deletar produtor.");
     return false;
   }
 }

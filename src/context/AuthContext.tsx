@@ -24,8 +24,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === "SIGNED_OUT") {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith("gostodumatu:checkout:")) sessionStorage.removeItem(key);
+        }
+      }
       setSession(nextSession);
       setLoading(false);
     });

@@ -88,14 +88,26 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function httpsUrl(value: unknown): string | null {
-  const candidate = text(value);
-  if (!candidate) return null;
+const paymentDomains = ["mercadopago.com", "mercadopago.com.br", "mercadolibre.com", "mercadolivre.com.br"];
+
+function httpsDestination(value: unknown): URL | null {
+  if (typeof value !== "string") return null;
   try {
-    return new URL(candidate).protocol === "https:" ? candidate : null;
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url : null;
   } catch {
     return null;
   }
+}
+
+export function paymentPageUrl(value: unknown): string | null {
+  const url = httpsDestination(value);
+  if (!url) return null;
+  return paymentDomains.some(domain => url.hostname === domain || url.hostname.endsWith("." + domain)) ? url.href : null;
+}
+
+export function challengeUrl(value: unknown): string | null {
+  return httpsDestination(value)?.href ?? null;
 }
 
 function payments(order: Record<string, unknown>): Record<string, unknown>[] {
@@ -247,8 +259,8 @@ export function sanitizeMercadoPagoOrder(order: Record<string, unknown>): Record
           installments: Number(method.installments) || null,
           qr_code: text(method.qr_code) || null,
           qr_code_base64: text(method.qr_code_base64) || null,
-          ticket_url: httpsUrl(method.ticket_url),
-          transaction_security: { url: httpsUrl(security.url) },
+          ticket_url: paymentPageUrl(method.ticket_url),
+          transaction_security: { url: challengeUrl(security.url) },
         },
       }],
     },
@@ -267,8 +279,8 @@ export function mercadoPagoOrderView(order: Record<string, unknown>): MercadoPag
     paymentMethod: text(method.id),
     qrCode: text(method.qr_code) || null,
     qrCodeBase64: text(method.qr_code_base64) || null,
-    ticketUrl: httpsUrl(method.ticket_url),
-    challengeUrl: httpsUrl(security.url),
+    ticketUrl: paymentPageUrl(method.ticket_url),
+    challengeUrl: challengeUrl(security.url),
   };
 }
 

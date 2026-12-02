@@ -78,7 +78,7 @@ export async function uploadProductImages(
     try {
       await deleteCatalogImages(uploaded);
     } catch (cleanupError) {
-      console.error("Não foi possível limpar uploads parciais:", cleanupError);
+      console.error("Não foi possível limpar uploads parciais.");
     }
     throw error;
   }

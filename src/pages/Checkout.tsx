@@ -23,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { challengeUrl, paymentPageUrl } from "@/lib/paymentUrl";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -60,7 +61,12 @@ function storedCheckout(customerId: string): StoredCheckout | null {
     const raw = sessionStorage.getItem(`gostodumatu:checkout:${customerId}`);
     if (!raw) return null;
     const value = JSON.parse(raw) as StoredCheckout;
-    return value?.session?.order?.id ? value : null;
+    if (!value?.session?.order?.id) return null;
+    if (value.payment?.payment) {
+      value.payment.payment.ticketUrl = paymentPageUrl(value.payment.payment.ticketUrl);
+      value.payment.payment.challengeUrl = challengeUrl(value.payment.payment.challengeUrl);
+    }
+    return value;
   } catch {
     return null;
   }
@@ -96,7 +102,7 @@ function paymentMessage(result: PaymentResult): { title: string; description: st
 
 export default function Checkout() {
   useDocumentTitle("Finalizar pedido");
-  const { items, clear } = useCart();
+  const { items, clear, refreshCart, catalogState } = useCart();
   const { toast } = useToast();
   const checkoutKey = useRef(crypto.randomUUID());
   const pixKey = useRef(crypto.randomUUID());
@@ -113,6 +119,8 @@ export default function Checkout() {
   const [payment, setPayment] = useState<PaymentResult | null>(null);
   const paymentAttemptId = payment?.paymentAttemptId;
   const paymentOrderStatus = payment?.orderStatus;
+
+  useEffect(() => { void refreshCart(); }, [refreshCart]);
 
   const selectedAddress = addresses.find((address) => address.id === addressId) ?? null;
   const selectedShippingCents = useMemo(() => quote?.groups.reduce((total, group) => {
@@ -304,7 +312,7 @@ export default function Checkout() {
     pixKey.current = crypto.randomUUID();
   };
 
-  if (loading) {
+  if (loading || (!session && catalogState === "loading")) {
     return <div className="flex min-h-screen items-center justify-center bg-background"><LoaderCircle className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
@@ -320,7 +328,11 @@ export default function Checkout() {
           <h1 className="font-artisan text-3xl font-bold sm:text-4xl">Finalizar pedido</h1>
         </div>
 
-        {!session && items.length === 0 ? (
+        {!session && catalogState === "error" ? (
+          <Alert><AlertTitle>Não foi possível atualizar seu carrinho</AlertTitle>
+            <AlertDescription><Button variant="outline" onClick={refreshCart}>Tentar novamente</Button></AlertDescription>
+          </Alert>
+        ) : !session && items.length === 0 ? (
           <Card className="mx-auto max-w-xl text-center">
             <CardHeader><CardTitle>Seu carrinho está vazio</CardTitle><CardDescription>Escolha seus produtos antes de iniciar o checkout.</CardDescription></CardHeader>
             <CardContent><Button asChild><Link to="/">Ver produtos</Link></Button></CardContent>
@@ -410,7 +422,9 @@ export default function Checkout() {
                       </TabsContent>
                       <TabsContent value="card" className="pt-4">
                         {payment?.payment.challengeUrl ? (
-                          <div className="space-y-3"><Alert><Clock3 className="h-4 w-4" /><AlertTitle>Confirme com seu banco</AlertTitle><AlertDescription>Conclua a autenticação abaixo. A confirmação será consultada automaticamente.</AlertDescription></Alert><iframe title="Autenticação do cartão" src={payment.payment.challengeUrl} className="h-[520px] w-full rounded-lg border" /></div>
+                          <div className="space-y-3"><Alert><Clock3 className="h-4 w-4" /><AlertTitle>Confirme com seu banco</AlertTitle><AlertDescription>Conclua a autenticação abaixo. A confirmação será consultada automaticamente.</AlertDescription></Alert>
+                            {/* Validar estas permissões com um desafio 3DS real no sandbox. */}
+                            <iframe sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation" referrerPolicy="no-referrer" title="Autenticação do cartão" src={payment.payment.challengeUrl} className="h-[520px] w-full rounded-lg border" /></div>
                         ) : (
                           <div className={busy === "card" ? "pointer-events-none opacity-70" : ""}>
                             <CardPayment
@@ -453,7 +467,7 @@ export default function Checkout() {
               <Card className="lg:sticky lg:top-24">
                 <CardHeader><CardTitle className="font-artisan">Resumo</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  {items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
+                  {!session && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
                   <div className="space-y-2 border-t pt-4 text-sm">
                     <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100))}</span></div>
                     <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
