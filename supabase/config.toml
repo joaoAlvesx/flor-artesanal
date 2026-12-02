@@ -55,3 +55,9 @@ verify_jwt = true
 
 [functions.access-log]
 verify_jwt = true
+
+# Para testar o CAPTCHA no Supabase local, descomente o bloco e reinicie o ambiente.
+# [auth.captcha]
+# enabled = true
+# provider = "turnstile"
+# secret = "1x0000000000000000000000000000000AA"

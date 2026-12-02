@@ -48,6 +48,7 @@ export default function PrivacyPolicy() {
           <li>Cada produtor recebe nome, telefone e endereço do comprador para entregar apenas os pedidos pagos que lhe correspondem.</li>
           <li>O Supabase mantém o banco de dados, a autenticação e os arquivos.</li>
           <li>A Vercel hospeda o site e processa os acessos às páginas.</li>
+          <li>A Cloudflare (Turnstile) verifica, no login, no cadastro e na recuperação de senha, se o acesso é de uma pessoa. Para isso, analisa sinais técnicos do navegador, como o IP.</li>
           <li>O Google participa da autenticação quando você escolhe entrar com sua conta Google.</li>
           <li>O Resend envia e-mails transacionais, como avisos sobre sua compra.</li>
         </ul>
@@ -68,7 +69,7 @@ export default function PrivacyPolicy() {
       </section>
       <section>
         <h2>Armazenamento local e cookies</h2>
-        <p>Guardamos no navegador apenas o necessário para manter a sessão de login, o carrinho, os favoritos e a sessão do checkout. Não usamos ferramentas de análise de audiência nem pixels de anúncios. As fontes do site são servidas pelo próprio site; nenhum dado é enviado ao Google para carregá-las.</p>
+        <p>Guardamos no navegador apenas o necessário para manter a sessão de login, o carrinho, os favoritos e a sessão do checkout. O Turnstile pode usar armazenamento técnico próprio durante a verificação. Não usamos ferramentas de análise de audiência nem pixels de anúncios. As fontes do site são servidas pelo próprio site; nenhum dado é enviado ao Google para carregá-las.</p>
       </section>
       <section>
         <h2>Segurança</h2>
