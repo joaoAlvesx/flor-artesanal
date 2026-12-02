@@ -95,7 +95,7 @@ Deno.serve(async (request) => {
     const admin = createAdminClient();
     const mercadoPago = mercadoPagoConfig();
     const [{ data: profile, error: profileError }, { data: address, error: addressError }] = await Promise.all([
-      admin.from("customer_profiles").select("id, full_name, email, phone, tax_id").eq("id", user.id).maybeSingle(),
+      admin.from("customer_profiles").select("id, full_name, phone, tax_id").eq("id", user.id).maybeSingle(),
       admin.from("customer_addresses").select("*").eq("id", body.addressId).eq("customer_id", user.id).maybeSingle(),
     ]);
     if (profileError || addressError) throw new CheckoutError("CUSTOMER_RELOAD_FAILED", "Não foi possível carregar seus dados.", 500);
@@ -103,7 +103,9 @@ Deno.serve(async (request) => {
 
     const phone = digits(profile.phone);
     const taxId = digits(profile.tax_id);
-    if (!text(profile.full_name) || !text(profile.email).includes("@") || phone.length < 10 || ![11, 14].includes(taxId.length)) {
+    // O e-mail vai como payer.email no Mercado Pago: vem do Auth (confirmado), não do perfil editável.
+    const email = text(user.email);
+    if (!text(profile.full_name) || !email.includes("@") || phone.length < 10 || ![11, 14].includes(taxId.length)) {
       throw new CheckoutError(
         "CUSTOMER_DATA_REQUIRED",
         "Complete nome, telefone e CPF/CNPJ em Minha conta antes de pagar.",
@@ -154,7 +156,7 @@ Deno.serve(async (request) => {
     }
     const customerSnapshot = {
       name: text(profile.full_name),
-      email: text(profile.email),
+      email,
       phone,
       tax_id: taxId,
     };

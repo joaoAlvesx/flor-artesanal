@@ -9,8 +9,8 @@ export async function loadCurrentUserRoles(): Promise<AppRole[]> {
   return data.map(({ role }) => role);
 }
 
-export async function currentUserIsSuperAdmin(): Promise<boolean> {
-  const { data, error } = await supabase.rpc("has_role", { required_role: "super_admin" });
+export async function currentUserHasRole(role: AppRole): Promise<boolean> {
+  const { data, error } = await supabase.rpc("has_role", { required_role: role });
   if (error) throw error;
   return data;
 }

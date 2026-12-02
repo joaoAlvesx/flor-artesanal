@@ -18,7 +18,7 @@ import {
   type FulfillmentProfile,
 } from "@/lib/fulfillment";
 import { useToast } from "@/hooks/use-toast";
-import { currentUserIsSuperAdmin } from "@/lib/auth";
+import { currentUserHasRole } from "@/lib/auth";
 import {
   beginMelhorEnvioAuthorization,
   loadMelhorEnvioStatus,
@@ -76,6 +76,7 @@ const Admin = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentProducer, setCurrentProducer] = useState<Producer | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [hasPanelAccess, setHasPanelAccess] = useState(false);
   
   // Login Form
   const [email, setEmail] = useState("");
@@ -224,16 +225,19 @@ const Admin = () => {
   const checkSession = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
-      setCurrentUser(session.user);
-
       let isSuper = false;
+      let isProducer = false;
       try {
-        isSuper = await currentUserIsSuperAdmin();
+        [isSuper, isProducer] = await Promise.all([currentUserHasRole("super_admin"), currentUserHasRole("producer")]);
       } catch (error) {
         console.error("Não foi possível consultar o papel protegido do usuário:", error);
       }
 
+      // Papéis antes do usuário: evita mostrar o aviso de acesso por um instante a quem é produtor.
       setIsSuperAdmin(isSuper);
+      setHasPanelAccess(isSuper || isProducer);
+      setCurrentUser(session.user);
+      if (!isSuper && !isProducer) return;
 
       if (!isSuper) {
         const myStore = await loadProducerByUserId(session.user.id);
@@ -245,6 +249,7 @@ const Admin = () => {
       setCurrentUser(null);
       setCurrentProducer(null);
       setIsSuperAdmin(false);
+      setHasPanelAccess(false);
       setProducts([]);
       setProducers([]);
     }
@@ -610,6 +615,27 @@ const Admin = () => {
                 ← Voltar ao site público
               </Link>
             </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!hasPanelAccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-earth px-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <CardTitle className="font-artisan text-3xl text-foreground">Acesso ao Painel</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">Esta área é exclusiva para produtores.</p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Link to="/minha-conta" className="block">
+              <Button className="w-full">Ir para Minha conta</Button>
+            </Link>
+            <Button variant="ghost" className="w-full" onClick={handleLogout}>
+              <LogOut className="h-4 w-4 mr-2" />Sair
+            </Button>
           </CardContent>
         </Card>
       </div>

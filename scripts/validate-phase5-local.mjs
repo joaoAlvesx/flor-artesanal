@@ -203,7 +203,23 @@ async function main() {
     const unauthorized = await invoke(status.API_URL, publicKey, publicKey, "checkout-session", {});
     assert(unauthorized.status === 401, "visitante não cria sessão de checkout");
 
+    // PC-08: o e-mail do perfil é dado do cliente; o pedido (payer.email no MP) usa o e-mail do Auth.
+    const { error: divergentEmailError } = await service
+      .from("customer_profiles")
+      .update({ email: "perfil-divergente@local.test" })
+      .eq("id", customer.userId);
+    if (divergentEmailError) throw divergentEmailError;
     const firstCheckout = await quoteAndCheckout(status.API_URL, publicKey, customer.token, PRODUCT_A, 1);
+    const { data: snapshotOrder } = await service
+      .from("orders")
+      .select("customer_snapshot")
+      .eq("id", firstCheckout.order.id)
+      .single();
+    await service.from("customer_profiles").update({ email: CUSTOMER_EMAIL }).eq("id", customer.userId);
+    assert(
+      snapshotOrder?.customer_snapshot?.email === CUSTOMER_EMAIL,
+      "e-mail do pedido vem do Auth, não do perfil editável",
+    );
     assert(firstCheckout.publicKey === "TEST-local-public-key", "frontend recebe somente a chave pública do Mercado Pago");
     const pixKey = randomUUID();
     const pix = await invoke(status.API_URL, publicKey, customer.token, "process-payment", {
