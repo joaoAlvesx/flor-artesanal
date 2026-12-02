@@ -23,7 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { paymentUrl } from "@/lib/paymentUrl";
+import { challengeUrl, paymentPageUrl } from "@/lib/paymentUrl";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -63,8 +63,8 @@ function storedCheckout(customerId: string): StoredCheckout | null {
     const value = JSON.parse(raw) as StoredCheckout;
     if (!value?.session?.order?.id) return null;
     if (value.payment?.payment) {
-      value.payment.payment.ticketUrl = paymentUrl(value.payment.payment.ticketUrl);
-      value.payment.payment.challengeUrl = paymentUrl(value.payment.payment.challengeUrl);
+      value.payment.payment.ticketUrl = paymentPageUrl(value.payment.payment.ticketUrl);
+      value.payment.payment.challengeUrl = challengeUrl(value.payment.payment.challengeUrl);
     }
     return value;
   } catch {

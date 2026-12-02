@@ -1,7 +1,7 @@
 // deno test --allow-env supabase/functions/_shared/mercado-pago.test.ts
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { paymentUrl } from "../../../src/lib/paymentUrl.ts";
-import { httpsUrl, isLocalSupabase, mercadoPagoAmountCents, mercadoPagoConfig } from "./mercado-pago.ts";
+import { challengeUrl as browserChallengeUrl, paymentPageUrl as browserPaymentPageUrl } from "../../../src/lib/paymentUrl.ts";
+import { challengeUrl, paymentPageUrl, isLocalSupabase, mercadoPagoAmountCents, mercadoPagoConfig } from "./mercado-pago.ts";
 
 function withEnv(values: Record<string, string>, run: () => void) {
   const keys = ["SUPABASE_URL", "MERCADOPAGO_MOCK", "MERCADOPAGO_ENV", "MERCADOPAGO_ACCESS_TOKEN", "MERCADOPAGO_PUBLIC_KEY", "MERCADOPAGO_WEBHOOK_SECRET"];
@@ -66,12 +66,21 @@ Deno.test("valor só conta quando total do pedido e do pagamento batem", () => {
   assertEquals(mercadoPagoAmountCents({ total_amount: "113.10" }), null);
 });
 
-Deno.test("front e função aceitam somente URLs HTTPS dos domínios de pagamento", () => {
-  for (const validate of [httpsUrl, paymentUrl]) {
+Deno.test("instruções Pix exigem HTTPS e domínio de pagamento no front e na função", () => {
+  for (const validate of [paymentPageUrl, browserPaymentPageUrl]) {
     for (const url of ["https://mercadopago.com.br/pix", "https://pago.mercadopago.com/3ds"]) {
       assertEquals(validate(url), url);
     }
     assertEquals(validate("https://mercadopago.com.br.evil.com/pix"), null);
     assertEquals(validate("http://mercadopago.com.br/pix"), null);
+  }
+});
+
+Deno.test("desafio 3DS aceita o ACS do banco via HTTPS sem credenciais", () => {
+  for (const validate of [challengeUrl, browserChallengeUrl]) {
+    const acs = "https://acs.banco-exemplo.com.br/desafio";
+    assertEquals(validate(acs), acs);
+    assertEquals(validate("http://acs.banco-exemplo.com.br/desafio"), null);
+    assertEquals(validate("https://user:pass@acs.banco-exemplo.com.br/desafio"), null);
   }
 });
