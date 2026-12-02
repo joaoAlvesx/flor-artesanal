@@ -55,6 +55,8 @@ function validUuid(value: unknown): value is string {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+const MAX_PRODUCT_QUANTITY = 1000;
+
 function normalizeItems(value: unknown): RequestedItem[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 50) {
     throw new QuoteError("INVALID_CART", "O carrinho deve conter entre 1 e 50 produtos.");
@@ -64,11 +66,11 @@ function normalizeItems(value: unknown): RequestedItem[] {
     if (!raw || typeof raw !== "object") throw new QuoteError("INVALID_CART", "Item do carrinho inválido.");
     const productId = (raw as Record<string, unknown>).productId;
     const quantity = Number((raw as Record<string, unknown>).quantity);
-    if (!validUuid(productId) || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
-      throw new QuoteError("INVALID_CART", "Cada item precisa de produto e quantidade válida.");
-    }
+    if (!validUuid(productId)) throw new QuoteError("INVALID_CART", "Produto inválido no carrinho.");
     const total = (quantities.get(productId) ?? 0) + quantity;
-    if (total > 1000) throw new QuoteError("INVALID_CART", "A quantidade máxima por produto é 1000.");
+    if (!Number.isInteger(quantity) || quantity < 1 || total > MAX_PRODUCT_QUANTITY) {
+      throw new QuoteError("INVALID_CART", `Quantidade inválida: escolha de 1 a ${MAX_PRODUCT_QUANTITY} unidades por produto.`);
+    }
     quantities.set(productId, total);
   }
   return Array.from(quantities, ([productId, quantity]) => ({ productId, quantity }))
