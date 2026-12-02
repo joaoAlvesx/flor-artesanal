@@ -458,6 +458,10 @@ export default function Checkout() {
                     <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span className="text-primary">{formatCents(session?.order.totalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) + selectedShippingCents)}</span></div>
                   </div>
                   {session && !finished && !paymentExpired && <Alert><Clock3 className="h-4 w-4" /><AlertTitle>Estoque reservado</AlertTitle><AlertDescription>Conclua o pagamento até {new Date(session.order.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.</AlertDescription></Alert>}
+                  <p className="text-xs text-muted-foreground">
+                    Ao pagar, você concorda com os <Link className="text-primary underline" to="/termos">Termos de Uso</Link> e a{" "}
+                    <Link className="text-primary underline" to="/trocas-e-devolucoes">Política de Trocas e Devoluções</Link>.
+                  </p>
                 </CardContent>
               </Card>
             </aside>

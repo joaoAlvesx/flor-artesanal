@@ -22,6 +22,9 @@ import CustomerAccount from "./pages/CustomerAccount";
 import CustomerOrders from "./pages/CustomerOrders";
 import CustomerOrderDetail from "./pages/CustomerOrderDetail";
 import Checkout from "./pages/Checkout";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import Terms from "./pages/Terms";
+import Returns from "./pages/Returns";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +52,9 @@ const App = () => (
                 <Route path="/minha-conta/pedidos" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
                 <Route path="/minha-conta/pedidos/:id" element={<ProtectedRoute><CustomerOrderDetail /></ProtectedRoute>} />
                 <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
+                <Route path="/privacidade" element={<PrivacyPolicy />} />
+                <Route path="/termos" element={<Terms />} />
+                <Route path="/trocas-e-devolucoes" element={<Returns />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>
