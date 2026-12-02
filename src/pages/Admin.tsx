@@ -1,6 +1,8 @@
+import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
+import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { passwordProblem } from "@/lib/password";
 import { logAccountAccess } from "@/lib/accessLog";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import AdminAttention from "@/components/AdminAttention";
@@ -84,6 +86,9 @@ const Admin = () => {
   const [hasPanelAccess, setHasPanelAccess] = useState(false);
   
   // Login Form
+  const [loggingIn, setLoggingIn] = useState(false);
+  const widget = useRef<TurnstileHandle>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -273,16 +278,18 @@ const Admin = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      toast({ title: "Erro ao entrar", description: "Verifique o e-mail e a senha digitados.", variant: "destructive" });
-    } else {
+    if (!captchaToken || loggingIn) return;
+    setLoggingIn(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
+      if (error) throw error;
       toast({ title: "Bem-vindo de volta!" });
       checkSession();
+    } catch (error) {
+      toast({ title: "Erro ao entrar", description: isCaptchaError(error) ? CAPTCHA_ERROR : "Verifique o e-mail e a senha digitados.", variant: "destructive" });
+    } finally {
+      widget.current?.reset();
+      setLoggingIn(false);
     }
   };
 
@@ -625,7 +632,8 @@ const Admin = () => {
                   required
                 />
               </div>
-              <Button type="submit" className="w-full">Entrar</Button>
+              <TurnstileWidget ref={widget} onToken={setCaptchaToken} />
+              <Button type="submit" className="w-full" disabled={!captchaToken || loggingIn}>Entrar</Button>
               <Link to="/" className="block text-center text-sm text-muted-foreground hover:text-primary-text pt-2">
                 ← Voltar ao site público
               </Link>

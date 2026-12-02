@@ -1,5 +1,7 @@
+import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
+import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import AuthCardLayout from "@/components/AuthCardLayout";
@@ -22,6 +24,8 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
   const [searchParams] = useSearchParams();
   const redirect = safeRedirectPath(searchParams.get("redirect"));
   const [fullName, setFullName] = useState("");
+  const widget = useRef<TurnstileHandle>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -33,7 +37,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
 
   const handleEmailSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (mode === "signup" && !termsAccepted) return;
+    if (!captchaToken || submitting || (mode === "signup" && !termsAccepted)) return;
     const weakPassword = mode === "signup" ? passwordProblem(password) : null;
     if (weakPassword) {
       setErrorMessage(weakPassword);
@@ -48,6 +52,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           email: email.trim(),
           password,
           options: {
+            captchaToken,
             // O trigger de criação do perfil registra o aceite desta versão (consent_records, source signup).
             data: { full_name: fullName.trim(), name: fullName.trim(), terms_version: LEGAL.versao },
             emailRedirectTo: authCallbackUrl(redirect),
@@ -60,13 +65,15 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
+          options: { captchaToken },
         });
         if (error) throw error;
         navigate(redirect, { replace: true });
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Não foi possível autenticar.");
+      setErrorMessage(isCaptchaError(error) ? CAPTCHA_ERROR : error instanceof Error ? error.message : "Não foi possível autenticar.");
     } finally {
+      widget.current?.reset();
       setSubmitting(false);
     }
   };
@@ -167,7 +174,8 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
               </Label>
             </div>
           )}
-          <Button type="submit" className="w-full" disabled={submitting || sessionLoading || (isSignup && !termsAccepted)}>
+          <TurnstileWidget ref={widget} onToken={setCaptchaToken} />
+          <Button type="submit" className="w-full" disabled={!captchaToken || submitting || sessionLoading || (isSignup && !termsAccepted)}>
             {submitting && <LoaderCircle className="animate-spin" />}
             {isSignup ? "Criar conta" : "Entrar com e-mail"}
           </Button>
