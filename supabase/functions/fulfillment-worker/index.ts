@@ -41,6 +41,25 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// As respostas do Melhor Envio trazem nome, endereço e contato; em provider_metadata ficam só IDs, status e datas.
+const PROVIDER_SUMMARY_KEYS = [
+  "id", "protocol", "status", "tracking", "melhorenvio_tracking",
+  "created_at", "paid_at", "generated_at", "posted_at", "delivered_at", "canceled_at", "expired_at",
+];
+
+function providerSummary(value: unknown): Record<string, unknown> {
+  const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return Object.fromEntries(PROVIDER_SUMMARY_KEYS
+    .filter((key) => ["string", "number", "boolean"].includes(typeof source[key]))
+    .map((key) => [key, source[key]]));
+}
+
+// O Melhor Envio manda "YYYY-MM-DD HH:MM:SS" no horário de Brasília.
+function melhorEnvioDate(value: unknown): string | null {
+  const match = text(value).match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  return match ? new Date(`${match[1]}T${match[2]}-03:00`).toISOString() : null;
+}
+
 function digits(value: unknown): string {
   return text(value).replace(/\D/g, "");
 }
@@ -280,7 +299,7 @@ async function createCartItem(context: Context): Promise<Context> {
     external_shipment_id: externalId,
     status: "label_pending",
     label_error: null,
-    provider_metadata: { ...context.shipment.provider_metadata, cart: response },
+    provider_metadata: { ...context.shipment.provider_metadata, cart: providerSummary(response) },
   }).eq("id", context.shipment.id).select("*").single();
   if (error || !updated) throw new FulfillmentError("SHIPMENT_UPDATE_FAILED", "Não foi possível salvar a etiqueta no carrinho.", 500);
   await recordEvent(context, "shipping_label_added_to_cart", { external_shipment_id: externalId });
@@ -296,7 +315,7 @@ async function buyLabel(context: Context): Promise<Context> {
     method: "POST",
     body: { orders: [externalId] },
   });
-  const metadata = { ...context.shipment.provider_metadata, purchase: response };
+  const metadata = { ...context.shipment.provider_metadata, purchase: providerSummary(response.purchase ?? response) };
   const { data: updated, error } = await admin.from("shipments").update({ provider_metadata: metadata, label_error: null })
     .eq("id", context.shipment.id).select("*").single();
   if (error || !updated) throw new FulfillmentError("SHIPMENT_UPDATE_FAILED", "Não foi possível registrar a compra da etiqueta.", 500);
@@ -313,7 +332,11 @@ async function generateLabel(context: Context): Promise<Context> {
     method: "POST",
     body: { orders: [externalId] },
   });
-  const metadata = { ...context.shipment.provider_metadata, generation: response, generated_at: new Date().toISOString() };
+  const metadata = {
+    ...context.shipment.provider_metadata,
+    generation: providerSummary(response[externalId] ?? response),
+    generated_at: new Date().toISOString(),
+  };
   const { data: updated, error } = await admin.from("shipments").update({ provider_metadata: metadata, label_error: null })
     .eq("id", context.shipment.id).select("*").single();
   if (error || !updated) throw new FulfillmentError("SHIPMENT_UPDATE_FAILED", "Não foi possível registrar a geração da etiqueta.", 500);
@@ -336,7 +359,7 @@ async function printLabel(context: Context): Promise<Context> {
     label_url: labelUrl,
     status: "label_created",
     label_error: null,
-    provider_metadata: { ...context.shipment.provider_metadata, print: response },
+    provider_metadata: { ...context.shipment.provider_metadata, print: {} },
   }).eq("id", context.shipment.id).select("*").single();
   if (error || !updated) throw new FulfillmentError("SHIPMENT_UPDATE_FAILED", "Não foi possível salvar a impressão da etiqueta.", 500);
   await recordEvent(context, "shipping_label_printed");
@@ -355,9 +378,13 @@ async function trackShipment(context: Context): Promise<Context> {
     ? response[externalId] as Record<string, unknown>
     : response;
   const trackingCode = text(tracking.tracking) || text(tracking.tracking_code) || context.shipment.tracking_code;
+  const summary = providerSummary(tracking);
   const { data: updated, error } = await admin.from("shipments").update({
     tracking_code: trackingCode || null,
-    provider_metadata: { ...context.shipment.provider_metadata, tracking },
+    // delivered_at é a data que inicia os 90 dias de retenção do endereço (PC-14).
+    ...(melhorEnvioDate(summary.posted_at) ? { shipped_at: melhorEnvioDate(summary.posted_at) } : {}),
+    ...(melhorEnvioDate(summary.delivered_at) ? { delivered_at: melhorEnvioDate(summary.delivered_at) } : {}),
+    provider_metadata: { ...context.shipment.provider_metadata, tracking: summary },
   }).eq("id", context.shipment.id).select("*").single();
   if (error || !updated) throw new FulfillmentError("SHIPMENT_UPDATE_FAILED", "Não foi possível salvar o rastreio.", 500);
   await recordEvent(context, "shipping_tracking_refreshed", { tracking_code: trackingCode || null });
