@@ -1,3 +1,5 @@
+import { LEGAL_VERSION } from "../../supabase/functions/_shared/legal-version.ts";
+
 export const LEGAL = {
   marca: "Gostodumatu",
   localidade: "Jardim, MS - Brasil",
@@ -9,5 +11,5 @@ export const LEGAL = {
   encarregado: "Joao Vitor Alves Goncalves",
   telefone: "(67) 99685-0272",
   foro: "Jardim/MS",
-  versao: "2026-12-01",
+  versao: LEGAL_VERSION,
 };

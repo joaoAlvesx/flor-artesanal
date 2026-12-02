@@ -5,11 +5,13 @@ import { AlertCircle, LoaderCircle } from "lucide-react";
 import AuthCardLayout from "@/components/AuthCardLayout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/context/AuthContext";
 import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
+import { LEGAL } from "@/lib/legal";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
@@ -21,6 +23,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [confirmationSent, setConfirmationSent] = useState(false);
@@ -29,6 +32,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
 
   const handleEmailSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (mode === "signup" && !termsAccepted) return;
     setSubmitting(true);
     setErrorMessage("");
 
@@ -38,7 +42,8 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           email: email.trim(),
           password,
           options: {
-            data: { full_name: fullName.trim(), name: fullName.trim() },
+            // O trigger de criação do perfil registra o aceite desta versão (consent_records, source signup).
+            data: { full_name: fullName.trim(), name: fullName.trim(), terms_version: LEGAL.versao },
             emailRedirectTo: authCallbackUrl(redirect),
           },
         });
@@ -140,7 +145,23 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
             />
             {isSignup && <p className="text-xs text-muted-foreground">Use pelo menos 8 caracteres.</p>}
           </div>
-          <Button type="submit" className="w-full" disabled={submitting || sessionLoading}>
+          {isSignup && (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="accept-terms"
+                className="mt-0.5"
+                checked={termsAccepted}
+                onCheckedChange={(checked) => setTermsAccepted(checked === true)}
+                aria-required="true"
+              />
+              <Label htmlFor="accept-terms" className="text-sm font-normal leading-snug text-muted-foreground">
+                Li e aceito os{" "}
+                <Link to="/termos" target="_blank" className="text-primary-text underline">Termos de Uso</Link> e a{" "}
+                <Link to="/privacidade" target="_blank" className="text-primary-text underline">Política de Privacidade</Link>.
+              </Label>
+            </div>
+          )}
+          <Button type="submit" className="w-full" disabled={submitting || sessionLoading || (isSignup && !termsAccepted)}>
             {submitting && <LoaderCircle className="animate-spin" />}
             {isSignup ? "Criar conta" : "Entrar com e-mail"}
           </Button>

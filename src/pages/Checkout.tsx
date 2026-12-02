@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import TermsAcceptanceDialog from "@/components/TermsAcceptanceDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,6 +108,7 @@ export default function Checkout() {
   const checkoutKey = useRef(crypto.randomUUID());
   const pixKey = useRef(crypto.randomUUID());
   const cardInFlight = useRef(false);
+  const [termsDialogOpen, setTermsDialogOpen] = useState(false);
   const clearedOrder = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"quote" | "checkout" | "pix" | "card" | "status" | null>(null);
@@ -227,6 +229,10 @@ export default function Checkout() {
       });
       setSession(next);
     } catch (error) {
+      if (error instanceof CheckoutApiError && error.code === "TERMS_NOT_ACCEPTED") {
+        setTermsDialogOpen(true);
+        return;
+      }
       if (error instanceof CheckoutApiError && ["QUOTE_CHANGED", "QUOTE_EXPIRED", "ADDRESS_QUOTE_MISMATCH"].includes(error.code)) {
         setQuote(null);
         setSelections({});
@@ -484,6 +490,15 @@ export default function Checkout() {
           </div>
         )}
       </main>
+      <TermsAcceptanceDialog
+        open={termsDialogOpen}
+        cancelLabel="Agora não"
+        onCancel={() => setTermsDialogOpen(false)}
+        onAccepted={() => {
+          setTermsDialogOpen(false);
+          toast({ title: "Aceite registrado", description: "Confirme o pedido novamente para reservar o estoque." });
+        }}
+      />
       <Footer />
     </div>
   );

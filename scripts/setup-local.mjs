@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
 const ADMIN_EMAIL = "admin@local.test";
@@ -78,6 +78,19 @@ async function main() {
     { user_id: producerUser.id, role: "producer" },
   ]);
   if (roleError) throw roleError;
+
+  // Usuários criados pela admin API não passam pelo cadastro; sem o aceite, o checkout-session responde 409.
+  const legalVersion = readFileSync("supabase/functions/_shared/legal-version.ts", "utf8").match(/LEGAL_VERSION = "([^"]+)"/)[1];
+  const { error: consentError } = await admin.from("consent_records").upsert(
+    [adminUser, producerUser, customerUser].flatMap((user) => ["terms", "privacy"].map((document) => ({
+      user_id: user.id,
+      document,
+      version: legalVersion,
+      source: "signup",
+    }))),
+    { onConflict: "user_id,document,version", ignoreDuplicates: true },
+  );
+  if (consentError) throw consentError;
 
   const { error: producerError } = await admin.from("producers").upsert([
     {
