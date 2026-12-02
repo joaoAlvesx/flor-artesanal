@@ -120,3 +120,25 @@ await ok(customer.rpc("accept_legal_documents", { target_version: LEGAL_VERSION 
 const proofs = await ok(customer.from("consent_records").select("document").eq("user_id", user.id).eq("version", LEGAL_VERSION));
 assert.deepEqual(proofs.map(proof => proof.document).sort(), ["privacy", "terms"]);
 console.log("✓ Aceite recusa versão futura, formato inválido e data inexistente; aceita a versão vigente");
+
+// Referência passada para não antecipar a limpeza de outros pedidos do seed.
+const asOf = Date.UTC(2025, 0, 1);
+const orders = [];
+try {
+  for (const days of [140, 130]) {
+    const { id } = await paidOrder(new Date(asOf - days * 86400000).toISOString());
+    orders.push(id);
+    await ok(service.from("shipments").insert({ order_id: id, producer_id: producer,
+      origin_address_snapshot: address, destination_address_snapshot: address }));
+  }
+  await ok(service.rpc("anonymize_expired_delivery_data", { as_of: new Date(asOf).toISOString() }));
+  for (const [index, id] of orders.entries()) {
+    const row = await ok(service.from("orders").select("address_anonymized_at, shipping_address_snapshot, customer_snapshot").eq("id", id).single());
+    assert.equal(Boolean(row.address_anonymized_at), index === 0);
+    assert.deepEqual(row.shipping_address_snapshot, index === 0 ? { city: address.city, state: address.state } : address);
+    assert.equal("phone" in row.customer_snapshot, index === 1);
+  }
+  console.log("✓ Sem entrega confirmada, o pedido de 140 dias é anonimizado e o de 130 dias mantém o endereço");
+} finally {
+  if (orders.length) await ok(service.from("orders").delete().in("id", orders));
+}

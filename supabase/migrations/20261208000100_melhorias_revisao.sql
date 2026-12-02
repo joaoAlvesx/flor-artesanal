@@ -117,3 +117,77 @@ begin
   return new;
 end;
 $$;
+
+create or replace function public.anonymize_expired_delivery_data(as_of timestamptz default now())
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  affected integer;
+begin
+  if auth.role() <> 'service_role' then
+    raise exception 'service role required';
+  end if;
+
+  with due as (
+    select o.id
+    from public.orders as o
+    left join lateral (
+      select
+        count(*) as shipment_count,
+        count(s.delivered_at) as delivered_count,
+        max(s.delivered_at) as last_delivered_at
+      from public.shipments as s
+      where s.order_id = o.id
+    ) as delivery on true
+    where o.address_anonymized_at is null
+      and (
+        (
+          o.status in ('expired', 'cancelled', 'payment_failed', 'refunded')
+          and o.updated_at < as_of - interval '90 days'
+        )
+        or (
+          o.status = 'paid'
+          and coalesce(
+            case when delivery.shipment_count > 0 and delivery.delivered_count = delivery.shipment_count
+              then delivery.last_delivered_at end,
+            coalesce(o.paid_at, o.created_at) + interval '45 days'
+          ) < as_of - interval '90 days'
+        )
+      )
+    for update of o skip locked
+  ),
+  anonymized_shipments as (
+    update public.shipments as s
+    set
+      destination_address_snapshot = jsonb_build_object(
+        'city', s.destination_address_snapshot -> 'city',
+        'state', s.destination_address_snapshot -> 'state'
+      ),
+      -- Remessas antigas guardavam a resposta inteira do Melhor Envio; ficam só as chaves que o worker relê.
+      provider_metadata = jsonb_strip_nulls(jsonb_build_object(
+        'purchase', case when s.provider_metadata ? 'purchase' then '{}'::jsonb end,
+        'generated_at', s.provider_metadata -> 'generated_at'
+      )),
+      -- O link público da etiqueta mostra o endereço completo.
+      label_url = null
+    from due
+    where s.order_id = due.id
+    returning s.id
+  )
+  update public.orders as o
+  set
+    shipping_address_snapshot = jsonb_build_object(
+      'city', o.shipping_address_snapshot -> 'city',
+      'state', o.shipping_address_snapshot -> 'state'
+    ),
+    customer_snapshot = o.customer_snapshot - 'phone',
+    address_anonymized_at = now()
+  from due
+  where o.id = due.id;
+  get diagnostics affected = row_count;
+  return affected;
+end;
+$$;

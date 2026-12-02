@@ -124,7 +124,7 @@ async function main() {
     const anonymizedFirst = new Set((afterFirst ?? []).filter((row) => row.address_anonymized_at).map((row) => row.id));
     assert(
       !firstRunError && anonymizedFirst.has(ids.paidOld) && anonymizedFirst.has(ids.paidDelivered),
-      "pedido pago é anonimizado 90 dias após a entrega (ou paid_at + 30 dias sem entrega registrada)",
+      "pedido pago é anonimizado 90 dias após a entrega (ou entrega presumida 45 dias após o pagamento sem entrega registrada)",
     );
     assert(
       !anonymizedFirst.has(ids.paidRecent) && !anonymizedFirst.has(ids.refunded) && !anonymizedFirst.has(ids.expired),

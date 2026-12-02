@@ -4,7 +4,7 @@ import { LEGAL } from "@/lib/legal";
 
 const retentionPeriods = [
   ["Pedidos (nome, CPF/CNPJ, itens e valores)", "5 anos após o ano da compra", "Obrigações fiscais (CTN) e defesa em reclamações (art. 27 do CDC)"],
-  ["Endereço e telefone da entrega", "Até 90 dias após a entrega. Depois, ficam apenas cidade e UF", "Trocas e devoluções"],
+  ["Endereço e telefone da entrega", "Até 90 dias após a entrega. Quando o rastreio não confirma a entrega, até 135 dias após o pagamento. Depois, ficam apenas cidade e UF.", "Trocas e devoluções"],
   ["Registros de acesso à conta (IP, data, hora e navegador)", "6 meses", "Art. 15 do Marco Civil da Internet"],
   ["Cotações de frete e notificações de pagamento", "90 dias", "Operação dos pedidos"],
   ["Conta do cliente", "Até o pedido de exclusão", "Execução do contrato"],
