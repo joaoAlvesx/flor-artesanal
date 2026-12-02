@@ -13,6 +13,7 @@ const admin = createClient(status.API_URL, status.SECRET_KEY || status.SERVICE_R
 const anon = createClient(status.API_URL, key, opts);
 const producer = createClient(status.API_URL, key, opts);
 const customer = createClient(status.API_URL, key, opts);
+const emptyStoreId = randomUUID();
 const draftId = randomUUID();
 let customerId;
 
@@ -41,6 +42,11 @@ try {
     else assert.equal(direct.data.length, 0);
   }
   console.log("✓ Vitrine pública sem colunas internas, tabelas protegidas");
+
+  await ok(admin.from("producers").insert({ id: emptyStoreId, name: "Sem foto", slug: "teste-" + emptyStoreId }));
+  const emptyStore = await ok(admin.from("producers").update({ image: "" }).eq("id", emptyStoreId).select("image").single());
+  assert.equal(emptyStore.image, null);
+  console.log("✓ Produtor pode salvar o cadastro sem foto");
 
   await ok(producer.auth.signInWithPassword({ email: "produtor@local.test", password: "TesteLocal123!" }));
   const store = await ok(producer.from("producers").select("id").single());
@@ -81,6 +87,7 @@ try {
   console.log("✓ Checkout recusa telefone inválido do destinatário");
 } finally {
   await ok(admin.from("products").delete().eq("id", draftId));
+  await ok(admin.from("producers").delete().eq("id", emptyStoreId));
   if (customerId) {
     await ok(admin.from("consent_records").delete().eq("user_id", customerId));
     await ok(admin.auth.admin.deleteUser(customerId));

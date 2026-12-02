@@ -31,8 +31,11 @@ declare
   item text;
 begin
   if tg_table_name = 'products' then
+    new.image := array_remove(new.image, '');
     images := new.image;
-  elsif new.image is not null then
+  else
+    new.image := nullif(new.image, '');
+    if new.image is null then return new; end if;
     images := array[new.image];
   end if;
   foreach item in array coalesce(images, array[]::text[]) loop
