@@ -1,3 +1,4 @@
+import { passwordProblem } from "@/lib/password";
 import { logAccountAccess } from "@/lib/accessLog";
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -460,6 +461,11 @@ const Admin = () => {
   const handleCreateProducerAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
+    const weakProducerPassword = producerForm.password ? passwordProblem(producerForm.password) : null;
+    if (weakProducerPassword) {
+      toast({ title: weakProducerPassword, variant: "destructive" });
+      return;
+    }
     if (!producerForm.name || !producerForm.email || !producerForm.password) {
       toast({ title: "Nome, E-mail e Senha são obrigatórios", variant: "destructive" });
       return;
@@ -530,8 +536,9 @@ const Admin = () => {
 
   const handleChangeMyPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassword || newPassword.length < 6) {
-      toast({ title: "A senha deve ter pelo menos 6 caracteres", variant: "destructive" });
+    const weakPassword = passwordProblem(newPassword);
+    if (weakPassword) {
+      toast({ title: weakPassword, variant: "destructive" });
       return;
     }
 
@@ -956,7 +963,7 @@ const Admin = () => {
                             value={producerForm.password} 
                             onChange={(e) => setProducerForm({ ...producerForm, password: e.target.value })} 
                             placeholder="••••••••" 
-                            minLength={8}
+                            minLength={10}
                             required
                           />
                         </div>

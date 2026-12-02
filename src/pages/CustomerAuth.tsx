@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/context/useAuth";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
 import { LEGAL } from "@/lib/legal";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +34,11 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
   const handleEmailSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (mode === "signup" && !termsAccepted) return;
+    const weakPassword = mode === "signup" ? passwordProblem(password) : null;
+    if (weakPassword) {
+      setErrorMessage(weakPassword);
+      return;
+    }
     setSubmitting(true);
     setErrorMessage("");
 
@@ -138,12 +144,12 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
               id="customer-password"
               type="password"
               autoComplete={isSignup ? "new-password" : "current-password"}
-              minLength={8}
+              minLength={isSignup ? 10 : undefined}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
             />
-            {isSignup && <p className="text-xs text-muted-foreground">Use pelo menos 8 caracteres.</p>}
+            {isSignup && <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>}
           </div>
           {isSignup && (
             <div className="flex items-start gap-2">

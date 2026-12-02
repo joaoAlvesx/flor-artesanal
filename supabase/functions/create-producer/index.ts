@@ -59,10 +59,10 @@ Deno.serve(async (request) => {
   const location = optionalText(body.location, 180);
   const bio = optionalText(body.bio, 3000);
 
-  if (!name || !email || !email.includes("@") || !password || password.length < 8) {
+  if (!name || !email || !email.includes("@") || !password || password.length < 10 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
     return errorResponse(
       "INVALID_INPUT",
-      "Informe nome, e-mail válido e senha com pelo menos 8 caracteres.",
+      "Informe nome, e-mail válido e senha com pelo menos 10 caracteres, incluindo maiúsculas, minúsculas e números.",
       422,
       headers,
     );

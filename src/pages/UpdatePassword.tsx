@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 
 export default function UpdatePassword() {
   useDocumentTitle("Atualizar senha");
@@ -20,8 +21,9 @@ export default function UpdatePassword() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setErrorMessage("");
-    if (password.length < 8) {
-      setErrorMessage("A senha precisa ter pelo menos 8 caracteres.");
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) {
+      setErrorMessage(weakPassword);
       return;
     }
     if (password !== confirmation) {
@@ -43,11 +45,12 @@ export default function UpdatePassword() {
         )}
         <div className="space-y-2">
           <Label htmlFor="new-password">Nova senha</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <Input id="new-password" type="password" autoComplete="new-password" minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="password-confirmation">Confirmar nova senha</Label>
-          <Input id="password-confirmation" type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+          <Input id="password-confirmation" type="password" autoComplete="new-password" minLength={10} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
         </div>
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting && <LoaderCircle className="animate-spin" />} Atualizar senha
