@@ -28,9 +28,10 @@ function normalizeImages(value: string[]): string[] {
   return value.filter((item) => typeof item === "string");
 }
 
-export async function loadProducts(producerId?: string): Promise<Product[]> {
+export async function loadProducts(producerId?: string, productIds?: string[]): Promise<Product[]> {
   try {
     let query = supabase.from("products").select("*").order("created_at", { ascending: false });
+    if (productIds) query = query.in("id", productIds);
     if (producerId) query = query.eq("producer_id", producerId);
 
     const { data, error } = await query;
@@ -54,6 +55,7 @@ export async function loadProducts(producerId?: string): Promise<Product[]> {
       checkoutStatus: product.checkout_status,
     }));
   } catch (error) {
+    if (productIds) throw error;
     console.error("Erro ao carregar produtos do Supabase.");
     return [];
   }

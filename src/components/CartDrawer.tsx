@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/products";
 import { useNavigate } from "react-router-dom";
 
 const CartDrawer = () => {
-  const { items, isOpen, closeCart, updateQuantity, removeItem, total, clear } = useCart();
+  const { items, isOpen, closeCart, updateQuantity, removeItem, total, clear, catalogState, refreshCart } = useCart();
   const navigate = useNavigate();
 
   const goToCheckout = () => {
@@ -23,7 +23,11 @@ const CartDrawer = () => {
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto py-6 space-y-4">
-          {items.length === 0 ? (
+          {catalogState === "loading" ? (
+            <p role="status">Atualizando seu carrinho…</p>
+          ) : catalogState === "error" ? (
+            <div role="alert"><p>Não foi possível atualizar o carrinho.</p><Button variant="outline" onClick={refreshCart}>Tentar novamente</Button></div>
+          ) : items.length === 0 ? (
             <p className="text-muted-foreground text-center py-12">
               Seu carrinho está vazio.
             </p>
@@ -71,7 +75,7 @@ const CartDrawer = () => {
           )}
         </div>
 
-        {items.length > 0 && (
+        {catalogState === "ready" && items.length > 0 && (
           <SheetFooter className="flex-col gap-3 sm:flex-col">
             <div className="flex justify-between w-full text-lg font-semibold">
               <span>Total</span>
