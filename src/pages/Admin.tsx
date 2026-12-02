@@ -1,3 +1,4 @@
+import { logAccountAccess } from "@/lib/accessLog";
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
@@ -241,6 +242,7 @@ const Admin = () => {
       setHasPanelAccess(isSuper || isProducer);
       setCurrentUser(session.user);
       if (!isSuper && !isProducer) return;
+      logAccountAccess("admin_access", session.access_token);
 
       if (!isSuper) {
         const myStore = await loadProducerByUserId(session.user.id);
