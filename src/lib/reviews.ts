@@ -15,11 +15,17 @@ export async function removePhotos(folder: string, photos: string[]) {
 }
 
 // Sobras de tentativas anteriores (falha ou janela fechada antes da limpeza) contam na cota de 6 arquivos
-// por item: apaga tudo da pasta que a avaliação publicada não usa. Melhor esforço; não impede o salvamento.
+// por item: apaga o que a avaliação publicada não usa. Só arquivos com mais de 1 hora, para não apagar um
+// envio em andamento em outra aba. Melhor esforço; não impede o salvamento.
+const ORPHAN_AGE_MS = 60 * 60 * 1000;
 async function removeOrphans(folder: string, keep: string[]) {
   try {
     const { data } = await bucket.list(folder, { limit: 100 });
-    const orphans = (data ?? []).map((file) => folder + "/" + file.name).filter((path) => !keep.includes(path));
+    const cutoff = Date.now() - ORPHAN_AGE_MS;
+    const orphans = (data ?? [])
+      .filter((file) => file.created_at && Date.parse(file.created_at) < cutoff)
+      .map((file) => folder + "/" + file.name)
+      .filter((path) => !keep.includes(path));
     await removePhotos(folder, orphans);
   } catch {
     console.error("Não foi possível limpar fotos antigas da avaliação.");

@@ -3,23 +3,26 @@
 -- Fotos de avaliação são WebP de no máximo 1800 px gerados no navegador; 3 MB sobra.
 update storage.buckets set file_size_limit = 3145728 where id = 'review-images';
 
--- Quantos arquivos já existem na pasta do item (inclui envios que não chegaram a ser publicados).
--- security definer: a política de insert não pode consultar storage.objects sob RLS do próprio usuário.
-create function public.review_folder_file_count(folder text) returns integer
-language sql stable security definer set search_path = '' as $$
-  select count(*)::integer from storage.objects
-  where bucket_id = 'review-images' and split_part(name, '/', 1) = folder
+-- Até 6 arquivos por item (3 publicados + 3 em troca), contando envios não publicados.
+-- Gatilho, e não política: o Storage confere a política numa transação de teste que é desfeita, então
+-- uma contagem ali não enxerga envios simultâneos. O gatilho roda na gravação real; a trava por pasta
+-- põe os envios em fila e cada contagem (snapshot novo após a trava) vê o arquivo do envio anterior.
+create function public.limit_review_photos() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  folder text := split_part(new.name, '/', 1);
+begin
+  perform pg_advisory_xact_lock(hashtext('review-images:' || folder));
+  if (select count(*) from storage.objects
+      where bucket_id = 'review-images' and split_part(name, '/', 1) = folder) >= 6 then
+    raise exception 'REVIEW_PHOTO_LIMIT';
+  end if;
+  return new;
+end;
 $$;
-revoke all on function public.review_folder_file_count(text) from public, anon;
-grant execute on function public.review_folder_file_count(text) to authenticated;
-
--- Até 6 arquivos por item: 3 publicados + 3 em troca. Sobras são apagadas pelo editor no salvamento seguinte.
-drop policy review_photo_insert on storage.objects;
-create policy review_photo_insert on storage.objects for insert to authenticated with check (
-  bucket_id = 'review-images' and name ~ '^[a-f0-9-]{36}/[a-f0-9-]{36}\.webp$'
-  and exists (select 1 from public.reviewable_items(null, split_part(name, '/', 1)))
-  and public.review_folder_file_count(split_part(name, '/', 1)) < 6
-);
+revoke all on function public.limit_review_photos() from public, anon, authenticated;
+create trigger limit_review_photos before insert on storage.objects
+  for each row when (new.bucket_id = 'review-images') execute function public.limit_review_photos();
 
 -- A decisão de ocultar vale para o item: apagar e publicar de novo não reexibe.
 alter table public.order_items add column review_hidden boolean not null default false;

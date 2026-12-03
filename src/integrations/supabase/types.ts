@@ -1493,7 +1493,6 @@ export type Database = {
         Args: { target_order_id: string }
         Returns: undefined
       }
-      review_folder_file_count: { Args: { folder: string }; Returns: number }
       reviewable_items: {
         Args: { target_folder?: string; target_order?: string }
         Returns: {
