@@ -1,3 +1,5 @@
+import { useOrderReviews } from "@/hooks/useOrderReviews";
+import OrderReview from "@/components/OrderReview";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -33,6 +35,7 @@ function firstImage(value: Json | undefined): string | null {
 
 export default function CustomerOrderDetail() {
   const { id = "" } = useParams();
+  const reviews = useOrderReviews(id);
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   useDocumentTitle(order ? `Pedido #${order.order_number}` : "Pedido");
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
@@ -78,13 +81,17 @@ export default function CustomerOrderDetail() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><ReceiptText className="text-primary-text" /> Produtos</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
+                  {reviews.isError && <p role="alert">Não foi possível consultar as avaliações. <Button variant="outline" className="min-h-11" onClick={() => reviews.refetch()}>Tentar novamente</Button></p>}
                   <div className="space-y-4">{items.map((item) => {
+                    const eligible = reviews.data?.find(r => r.item_id === item.id);
                     const snapshot = jsonObject(item.product_snapshot);
                     const image = firstImage(snapshot.image);
                     return (
                       <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-0 last:pb-0">
                         {image ? <img src={image} alt="" className="h-16 w-16 rounded-md object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-md bg-muted"><PackageOpen className="text-muted-foreground" /></div>}
-                        <div className="min-w-0 flex-1"><h3 className="font-medium leading-snug">{item.product_name}</h3><p className="text-sm text-muted-foreground">{item.quantity} × {formatCents(item.unit_price_cents)}</p></div>
+                        <div className="min-w-0 flex-1"><h3 className="font-medium leading-snug">{item.product_name}</h3><p className="text-sm text-muted-foreground">{item.quantity} × {formatCents(item.unit_price_cents)}</p>
+                          {eligible && <OrderReview itemId={item.id} folder={eligible.folder} product={item.product_name} review={eligible.review} refresh={reviews.refetch} />}
+                        </div>
                         <span className="font-medium">{formatCents(item.line_total_cents ?? item.unit_price_cents * item.quantity)}</span>
                       </div>
                     );

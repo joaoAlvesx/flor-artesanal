@@ -13,6 +13,7 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(api.origin, status.SECRET_KEY || status.SERVICE_ROLE_KEY, options);
 const ids = [];
 const orders = [];
+const photos = [];
 const consentIds = [];
 const version = "2026-12-01";
 async function ok(request) {
@@ -57,9 +58,9 @@ try {
   const paid = await order(owner, "paid");
   const otherOrder = await order(other, "paid");
   const { id: productId, producer_id } = await ok(admin.from("products").select("id,producer_id").not("producer_id","is",null).limit(1).single());
-  await ok(admin.from("order_items").insert({ order_id: paid, product_id: productId, producer_id, product_name: "Mel teste",
-    product_snapshot: {}, unit_price_cents: 2500, quantity: 1 }));
-  await ok(admin.from("shipments").insert({ order_id: paid, producer_id, origin_address_snapshot: location,
+  const item = await ok(admin.from("order_items").insert({ order_id: paid, product_id: productId, producer_id, product_name: "Mel teste",
+    product_snapshot: {}, unit_price_cents: 2500, quantity: 1 }).select("id,review_folder").single());
+  await ok(admin.from("shipments").insert({ order_id: paid, producer_id, status: "delivered", origin_address_snapshot: location,
     destination_address_snapshot: address, provider_metadata: { address }, label_url: "https://example.invalid/etiqueta" }));
   await ok(admin.from("customer_addresses").insert({ customer_id: owner.id, ...address }));
   await ok(admin.from("shipping_quote_sessions").insert({ customer_id: owner.id, destination_postal_code: address.postal_code,
@@ -68,7 +69,15 @@ try {
   assert.equal(consents.length, 2);
   consentIds.push(...consents.map(row => row.id));
 
+  const path = item.review_folder + "/" + randomUUID() + ".webp";
+  photos.push(path);
+  const bucket = "review-images";
+  await ok(owner.client.storage.from(bucket).upload(path, new Blob(["teste"], { type: "image/webp" })));
+  const review = await ok(owner.client.rpc("create_product_review", { target_item: item.id, stars: 5, body: "Muito bom", images: [path] }).single());
   const data = await invoke(owner, { action: "export" }, 200);
+  assert.equal(data.reviews.length, 1);
+  assert.equal(data.reviews[0].comment, "Muito bom");
+  assert.deepEqual(data.reviews[0].photos, [path]);
   assert.equal(data.profile.email, owner.email);
   assert.equal(data.addresses.length, 1);
   assert.equal(data.addresses[0].customer_id, owner.id);
@@ -93,6 +102,8 @@ try {
   await invoke(owner, remove, 200);
   assert.equal((await admin.auth.admin.getUserById(owner.id)).error?.status, 404);
   await ok(admin.rpc("anonymize_customer", { target_customer_id: owner.id }));
+  assert.deepEqual(await ok(other.client.from("catalog_reviews").select("id").eq("id", review.id)), []);
+  assert.deepEqual(await ok(admin.storage.from(bucket).list(item.review_folder)), []);
   const profile = await ok(admin.from("customer_profiles").select("*").eq("id", owner.id).single());
   assert(profile.anonymized_at);
   assert.deepEqual([profile.full_name, profile.email, profile.phone, profile.tax_id, profile.auth_user_id],
@@ -116,6 +127,7 @@ try {
 } finally {
   // Apenas fixtures desta execução; guarde os IDs de aceite antes de apagar o Auth.
   if (ids.length) consentIds.push(...(await ok(admin.from("consent_records").select("id").in("user_id",ids))).map(c=>c.id));
+  if (photos.length) await ok(admin.storage.from("review-images").remove(photos));
   if (orders.length) await ok(admin.from("orders").delete().in("id", orders));
   if (consentIds.length) await ok(admin.from("consent_records").delete().in("id", consentIds));
   for (const id of ids) {

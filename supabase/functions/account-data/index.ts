@@ -35,6 +35,18 @@ Deno.serve(async (request) => {
       return errorResponse("CHECKOUT_IN_PROGRESS", "Você tem um pedido aguardando pagamento. Conclua o pagamento ou aguarde o encerramento do pedido.", 409, headers);
     }
     if (error) throw error;
+    // O perfil anonimizado já bloqueia novos uploads. Remova também fotos de uploads interrompidos.
+    // Limite de voltas: se o Storage não apagar, falha com erro em vez de girar até estourar o tempo
+    for (let round = 0; ; round++) {
+      const { data: files, error: listError } = await admin.rpc("customer_review_files", args);
+      if (listError) throw listError;
+      if (!files.length) break;
+      if (round === 50) throw new Error("REVIEW_PHOTOS_NOT_REMOVED");
+      const { error: storageError } = await admin.storage.from("review-images").remove(
+        files.map((file: { path: string }) => file.path),
+      );
+      if (storageError) throw storageError;
+    }
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
     if (deleteError && deleteError.code !== "user_not_found") throw deleteError;
     return jsonResponse({ deleted: true }, 200, headers);

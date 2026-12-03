@@ -24,7 +24,7 @@ export type Product = {
   checkoutStatus: ProductCheckoutStatus;
 };
 
-export type CatalogProduct = Omit<Product, "stockQuantity" | "weightGrams" | "heightCm" | "widthCm" | "lengthCm"> & { inStock: boolean };
+export type CatalogProduct = Omit<Product, "stockQuantity" | "weightGrams" | "heightCm" | "widthCm" | "lengthCm"> & { inStock: boolean; averageRating?: number | null; reviewCount?: number };
 
 function catalogQuery(producerId?: string, productIds?: string[]) {
   let query = supabase.from("catalog_products").select("*");
@@ -42,6 +42,7 @@ function toCatalogProduct(product: CatalogRow): CatalogProduct {
     description: product.description ?? "", image: normalizeImages(product.image), category: product.category,
     producerId: product.producer_id ?? undefined, checkoutStatus: product.checkout_status,
     isNew: product.is_new, inStock: product.in_stock,
+    averageRating: product.average_rating, reviewCount: product.review_count ?? 0,
   };
 }
 

@@ -30,7 +30,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-async function optimizeImage(file: File): Promise<Blob> {
+export async function optimizeImage(file: File): Promise<Blob> {
   validateImageFile(file);
   const image = await loadImage(file);
   const scale = Math.min(1, MAX_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight));
