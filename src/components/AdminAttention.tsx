@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loadAttention } from "@/lib/attention";
 import { formatCents } from "@/lib/customer";
@@ -10,14 +11,27 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeSt
 export default function AdminAttention() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadAttention>> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     loadAttention().then(result => { if (active) setData(result); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
-  if (failed) return <Alert variant="destructive"><AlertTitle>Não foi possível consultar as pendências.</AlertTitle></Alert>;
+  if (failed) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Não foi possível consultar as pendências.</AlertTitle>
+        <Button type="button" variant="outline" className="mt-2" onClick={() => {
+          setFailed(false);
+          setAttempt(current => current + 1);
+        }}>
+          Tentar novamente
+        </Button>
+      </Alert>
+    );
+  }
   if (!data) return <p role="status">Consultando pendências…</p>;
 
   return (

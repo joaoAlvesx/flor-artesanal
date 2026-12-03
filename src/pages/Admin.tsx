@@ -6,14 +6,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import AdminAttention from "@/components/AdminAttention";
-import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink } from "lucide-react";
 import { loadProducts, saveProducts, formatPrice, deleteProductFromDatabase, supabase, type Product, type ProductCheckoutStatus } from "@/lib/products";
 import { loadProducers, createProducerWithAccount, loadProducerByUserId, saveProducer, deleteProducer, type Producer } from "@/lib/producers";
 import {
@@ -101,6 +105,9 @@ const Admin = () => {
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [producerForm, setProducerForm] = useState(emptyProducerCreateForm);
   const [myStoreForm, setMyStoreForm] = useState<Producer | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [creatingProducer, setCreatingProducer] = useState(false);
+  const [savingStore, setSavingStore] = useState(false);
   const [pendingProductImages, setPendingProductImages] = useState<PendingImage[]>([]);
   const [originalProductImages, setOriginalProductImages] = useState<string[]>([]);
   const [producerCreateImage, setProducerCreateImage] = useState<File | null>(null);
@@ -335,6 +342,7 @@ const Admin = () => {
 
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProduct) return;
     if (!productForm.name || !productForm.price || (productForm.image.length === 0 && pendingProductImages.length === 0) || !productForm.category) {
       toast({ title: "Preencha os campos obrigatórios", variant: "destructive" });
       return;
@@ -382,6 +390,7 @@ const Admin = () => {
     const productId = editingProductId ?? crypto.randomUUID();
     let uploadedImages: string[] = [];
 
+    setSavingProduct(true);
     try {
       uploadedImages = await uploadProductImages(
         pendingProductImages.map(({ file }) => file),
@@ -425,6 +434,8 @@ const Admin = () => {
         description: error instanceof Error ? error.message : "Não foi possível enviar as imagens.",
         variant: "destructive",
       });
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -454,7 +465,6 @@ const Admin = () => {
   };
 
   const handleProductDelete = async (id: string) => {
-    if (!confirm("Remover este produto permanentemente?")) return;
     const success = await deleteProductFromDatabase(id);
     if (success) {
       if (currentUser) fetchData(currentUser.id, isSuperAdmin);
@@ -467,6 +477,7 @@ const Admin = () => {
   // --- LÓGICA DE SUPER ADMIN: CRIAR NOVO PRODUTOR COM CONTA ---
   const handleCreateProducerAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingProducer) return;
     const form = e.currentTarget as HTMLFormElement;
     const weakProducerPassword = producerForm.password ? passwordProblem(producerForm.password) : null;
     if (weakProducerPassword) {
@@ -478,67 +489,78 @@ const Admin = () => {
       return;
     }
 
-    const res = await createProducerWithAccount(producerForm);
-    if (res.success && res.producer) {
-      if (producerCreateImage) {
-        let uploadedImage: string | null = null;
-        try {
-          uploadedImage = await uploadProducerImage(producerCreateImage, res.producer.id);
-          const saved = await saveProducer({ ...res.producer, image: uploadedImage });
-          if (saved === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
-          if (!saved) throw new Error("A conta foi criada, mas a foto não pôde ser vinculada.");
-        } catch (error) {
-          if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
-          toast({
-            title: "Conta criada sem foto",
-            description: error instanceof Error ? error.message : "Envie a foto novamente depois.",
-            variant: "destructive",
-          });
+    setCreatingProducer(true);
+    try {
+      const res = await createProducerWithAccount(producerForm);
+      if (res.success && res.producer) {
+        if (producerCreateImage) {
+          let uploadedImage: string | null = null;
+          try {
+            uploadedImage = await uploadProducerImage(producerCreateImage, res.producer.id);
+            const saved = await saveProducer({ ...res.producer, image: uploadedImage });
+            if (saved === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
+            if (!saved) throw new Error("A conta foi criada, mas a foto não pôde ser vinculada.");
+          } catch (error) {
+            if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+            toast({
+              title: "Conta criada sem foto",
+              description: error instanceof Error ? error.message : "Envie a foto novamente depois.",
+              variant: "destructive",
+            });
+          }
         }
+        toast({ title: "Conta e loja criadas com sucesso!" });
+        setProducerForm(emptyProducerCreateForm);
+        setProducerCreateImage(null);
+        form.reset();
+        if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+      } else {
+        toast({ title: "Erro ao criar produtor", description: res.message, variant: "destructive" });
       }
-      toast({ title: "Conta e loja criadas com sucesso!" });
-      setProducerForm(emptyProducerCreateForm);
-      setProducerCreateImage(null);
-      form.reset();
-      if (currentUser) fetchData(currentUser.id, isSuperAdmin);
-    } else {
-      toast({ title: "Erro ao criar produtor", description: res.message, variant: "destructive" });
+    } finally {
+      setCreatingProducer(false);
     }
   };
 
   // --- LÓGICA DO PRODUTOR: EDITAR PRÓPRIA LOJA E SENHA ---
   const handleSaveMyStore = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingStore) return;
     if (!myStoreForm) return;
 
     const previousImage = myStoreForm.image;
     let uploadedImage: string | null = null;
     let updatedStore: Producer | null = null;
+    setSavingStore(true);
     try {
-      uploadedImage = myStoreImage
-        ? await uploadProducerImage(myStoreImage, myStoreForm.id)
-        : null;
-      const nextImage = uploadedImage ?? myStoreForm.image;
-      updatedStore = { ...myStoreForm, image: nextImage };
-      const success = await saveProducer(updatedStore);
-      if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
-      if (!success) throw new Error("O banco recusou a alteração da loja.");
-    } catch (error) {
-      if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
-      toast({
-        title: "Erro ao atualizar dados da loja",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "destructive",
-      });
-      return;
-    }
+      try {
+        uploadedImage = myStoreImage
+          ? await uploadProducerImage(myStoreImage, myStoreForm.id)
+          : null;
+        const nextImage = uploadedImage ?? myStoreForm.image;
+        updatedStore = { ...myStoreForm, image: nextImage };
+        const success = await saveProducer(updatedStore);
+        if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
+        if (!success) throw new Error("O banco recusou a alteração da loja.");
+      } catch (error) {
+        if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+        toast({
+          title: "Erro ao atualizar dados da loja",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+        return;
+      }
 
-    if (myStoreImage && previousImage) await cleanupCatalogImages([previousImage]);
-    setMyStoreForm(updatedStore);
-    setCurrentProducer(updatedStore);
-    setMyStoreImage(null);
-    toast({ title: "Informações da loja salvas com sucesso!" });
-    if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+      if (myStoreImage && previousImage) await cleanupCatalogImages([previousImage]);
+      setMyStoreForm(updatedStore);
+      setCurrentProducer(updatedStore);
+      setMyStoreImage(null);
+      toast({ title: "Informações da loja salvas com sucesso!" });
+      if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+    } finally {
+      setSavingStore(false);
+    }
   };
 
   const handleChangeMyPassword = async (e: React.FormEvent) => {
@@ -669,19 +691,19 @@ const Admin = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-40">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link to="/">
-              <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-2" />Ver site</Button>
-            </Link>
-            <div>
-              <h1 className="font-artisan text-xl font-semibold">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
+              <Link to="/" aria-label="Ver site"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Ver site</span></Link>
+            </Button>
+            <div className="min-w-0">
+              <h1 className="truncate font-artisan text-xl font-semibold">
                 {isSuperAdmin ? "Painel Super Admin" : (currentProducer?.name || "Painel do Produtor")}
               </h1>
-              <p className="text-xs text-muted-foreground">{currentUser.email}</p>
+              <p className="truncate text-xs text-muted-foreground" title={currentUser.email}>{currentUser.email}</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={handleLogout}>
-            <LogOut className="h-4 w-4 mr-2" />Sair
+          <Button variant="ghost" size="sm" className="shrink-0" aria-label="Sair" onClick={handleLogout}>
+            <LogOut className="h-4 w-4" /><span className="hidden sm:inline">Sair</span>
           </Button>
         </div>
       </header>
@@ -724,15 +746,16 @@ const Admin = () => {
               <CardContent>
                 <form onSubmit={handleProductSubmit} className="space-y-4">
                   <div>
-                    <Label>Nome do Produto *</Label>
-                    <Input value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} />
+                    <Label htmlFor="product-name">Nome do Produto *</Label>
+                    <Input id="product-name" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} />
                   </div>
 
                   {/* Se for Super Admin, permite escolher para qual produtor vai o produto */}
                   {isSuperAdmin && (
                     <div>
-                      <Label>Vincular ao Produtor / Loja</Label>
+                      <Label htmlFor="product-producer">Vincular ao Produtor / Loja</Label>
                       <select
+                        id="product-producer"
                         value={productForm.producerId}
                         onChange={(e) => setProductForm({ ...productForm, producerId: e.target.value })}
                         className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm"
@@ -747,19 +770,20 @@ const Admin = () => {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>Preço (R$) *</Label>
-                      <Input type="number" step="0.01" value={productForm.price} onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} />
+                      <Label htmlFor="product-price">Preço (R$) *</Label>
+                      <Input id="product-price" type="number" step="0.01" value={productForm.price} onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} />
                     </div>
                     <div>
-                      <Label>Preço original</Label>
-                      <Input type="number" step="0.01" value={productForm.originalPrice} onChange={(e) => setProductForm({ ...productForm, originalPrice: e.target.value })} />
+                      <Label htmlFor="product-original-price">Preço original</Label>
+                      <Input id="product-original-price" type="number" step="0.01" value={productForm.originalPrice} onChange={(e) => setProductForm({ ...productForm, originalPrice: e.target.value })} />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>Estoque disponível *</Label>
+                      <Label htmlFor="product-stock">Estoque disponível *</Label>
                       <Input
+                        id="product-stock"
                         type="number"
                         min="0"
                         step="1"
@@ -768,8 +792,9 @@ const Admin = () => {
                       />
                     </div>
                     <div>
-                      <Label>Disponibilidade no checkout *</Label>
+                      <Label htmlFor="product-status">Disponibilidade no checkout *</Label>
                       <select
+                        id="product-status"
                         value={productForm.checkoutStatus}
                         onChange={(e) => setProductForm({
                           ...productForm,
@@ -784,76 +809,84 @@ const Admin = () => {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>Embalagem usada no frete</Label>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">Embalagem usada no frete</legend>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <Input
-                        type="number"
-                        min="1"
-                        step="1"
-                        placeholder="Peso (g)"
-                        aria-label="Peso em gramas"
-                        value={productForm.weightGrams}
-                        onChange={(e) => setProductForm({ ...productForm, weightGrams: e.target.value })}
-                      />
-                      <Input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="Altura (cm)"
-                        aria-label="Altura em centímetros"
-                        value={productForm.heightCm}
-                        onChange={(e) => setProductForm({ ...productForm, heightCm: e.target.value })}
-                      />
-                      <Input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="Largura (cm)"
-                        aria-label="Largura em centímetros"
-                        value={productForm.widthCm}
-                        onChange={(e) => setProductForm({ ...productForm, widthCm: e.target.value })}
-                      />
-                      <Input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="Comprimento (cm)"
-                        aria-label="Comprimento em centímetros"
-                        value={productForm.lengthCm}
-                        onChange={(e) => setProductForm({ ...productForm, lengthCm: e.target.value })}
-                      />
+                      <div>
+                        <Label htmlFor="product-weight">Peso (g)</Label>
+                        <Input
+                          id="product-weight"
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={productForm.weightGrams}
+                          onChange={(e) => setProductForm({ ...productForm, weightGrams: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="product-height">Altura (cm)</Label>
+                        <Input
+                          id="product-height"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={productForm.heightCm}
+                          onChange={(e) => setProductForm({ ...productForm, heightCm: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="product-width">Largura (cm)</Label>
+                        <Input
+                          id="product-width"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={productForm.widthCm}
+                          onChange={(e) => setProductForm({ ...productForm, widthCm: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="product-length">Comprimento (cm)</Label>
+                        <Input
+                          id="product-length"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={productForm.lengthCm}
+                          onChange={(e) => setProductForm({ ...productForm, lengthCm: e.target.value })}
+                        />
+                      </div>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Peso e dimensões são obrigatórios antes de marcar o produto como disponível.
                     </p>
+                  </fieldset>
+
+                  <div>
+                    <Label htmlFor="product-category">Categoria *</Label>
+                    <Input id="product-category" value={productForm.category} onChange={(e) => setProductForm({ ...productForm, category: e.target.value })} placeholder="Ex: Queijos, Mel, Doces..." />
                   </div>
 
                   <div>
-                    <Label>Categoria *</Label>
-                    <Input value={productForm.category} onChange={(e) => setProductForm({ ...productForm, category: e.target.value })} placeholder="Ex: Queijos, Mel, Doces..." />
+                    <Label htmlFor="product-description">Descrição</Label>
+                    <Textarea id="product-description" value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} rows={3} />
                   </div>
 
                   <div>
-                    <Label>Descrição</Label>
-                    <Textarea value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} rows={3} />
-                  </div>
-
-                  <div>
-                    <Label>Imagens do Produto * (Selecione uma ou mais)</Label>
-                    <Input type="file" accept="image/*" multiple onChange={handleProductImageUpload} />
+                    <Label htmlFor="product-images">Imagens do Produto * (Selecione uma ou mais)</Label>
+                    <Input id="product-images" type="file" accept="image/*" multiple onChange={handleProductImageUpload} />
                     {productForm.image && productForm.image.length > 0 && (
                       <div className="mt-2 grid grid-cols-4 gap-2">
                         {productForm.image.map((img, idx) => (
-                          <div key={idx} className="relative group">
+                          <div key={idx} className="relative">
                             <img src={img} alt="preview" className="w-full h-20 object-cover rounded-md border border-border" />
                             <button
                               type="button"
                               aria-label={`Remover foto ${idx + 1} do produto`}
                               onClick={() => setProductForm(f => ({ ...f, image: f.image.filter((_, i) => i !== idx) }))}
-                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs"
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground grid h-11 w-11 place-items-center rounded-full"
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-4 w-4" />
                             </button>
                           </div>
                         ))}
@@ -862,7 +895,7 @@ const Admin = () => {
                     {pendingProductImages.length > 0 && (
                       <div className="mt-2 grid grid-cols-4 gap-2">
                         {pendingProductImages.map(({ previewUrl }, idx) => (
-                          <div key={previewUrl} className="relative group">
+                          <div key={previewUrl} className="relative">
                             <img src={previewUrl} alt="Nova imagem" className="w-full h-20 object-cover rounded-md border border-primary/50" />
                             <button
                               type="button"
@@ -871,9 +904,9 @@ const Admin = () => {
                                 URL.revokeObjectURL(current[idx].previewUrl);
                                 return current.filter((_, imageIndex) => imageIndex !== idx);
                               })}
-                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-xs"
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground grid h-11 w-11 place-items-center rounded-full"
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-4 w-4" />
                             </button>
                           </div>
                         ))}
@@ -881,14 +914,14 @@ const Admin = () => {
                     )}
                   </div>
 
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={productForm.isNew} onChange={(e) => setProductForm({ ...productForm, isNew: e.target.checked })} />
+                  <label htmlFor="product-new" className="flex items-center gap-2 cursor-pointer">
+                    <input id="product-new" type="checkbox" checked={productForm.isNew} onChange={(e) => setProductForm({ ...productForm, isNew: e.target.checked })} />
                     <span className="text-sm">Marcar como novidade</span>
                   </label>
 
-                  <Button type="submit" className="w-full">
-                    <Plus className="h-4 w-4 mr-2" />
-                    {editingProductId ? "Salvar alterações" : "Cadastrar Produto"}
+                  <Button type="submit" className="w-full" disabled={savingProduct}>
+                    {savingProduct ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4 mr-2" />}
+                    {savingProduct ? "Salvando…" : (editingProductId ? "Salvar alterações" : "Cadastrar Produto")}
                   </Button>
                 </form>
               </CardContent>
@@ -921,9 +954,27 @@ const Admin = () => {
                         <Button size="icon" variant="ghost" aria-label={`Editar produto ${p.name}`} onClick={() => handleProductEdit(p)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir produto ${p.name}`} onClick={() => handleProductDelete(p.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir produto ${p.name}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remover produto?</AlertDialogTitle>
+                              <AlertDialogDescription className="break-words">
+                                O produto “{p.name}” será removido permanentemente.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                              <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleProductDelete(p.id)}>
+                                Remover
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </div>
                   ))
@@ -944,8 +995,9 @@ const Admin = () => {
                   <CardContent>
                     <form onSubmit={handleCreateProducerAccount} className="space-y-4">
                       <div>
-                        <Label>Nome do Produtor / Sítio *</Label>
-                        <Input 
+                        <Label htmlFor="producer-name">Nome do Produtor / Sítio *</Label>
+                        <Input
+                          id="producer-name"
                           value={producerForm.name} 
                           onChange={(e) => setProducerForm({ ...producerForm, name: e.target.value })} 
                           placeholder="Ex: Sítio Vista Alegre" 
@@ -955,8 +1007,9 @@ const Admin = () => {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <Label>E-mail de Acesso *</Label>
-                          <Input 
+                          <Label htmlFor="producer-email">E-mail de Acesso *</Label>
+                          <Input
+                            id="producer-email"
                             type="email"
                             value={producerForm.email} 
                             onChange={(e) => setProducerForm({ ...producerForm, email: e.target.value })} 
@@ -965,8 +1018,9 @@ const Admin = () => {
                           />
                         </div>
                         <div>
-                          <Label>Senha Inicial *</Label>
-                          <Input 
+                          <Label htmlFor="producer-password">Senha Inicial *</Label>
+                          <Input
+                            id="producer-password"
                             type="password"
                             value={producerForm.password} 
                             onChange={(e) => setProducerForm({ ...producerForm, password: e.target.value })} 
@@ -978,8 +1032,9 @@ const Admin = () => {
                       </div>
 
                       <div>
-                        <Label>Localização</Label>
-                        <Input 
+                        <Label htmlFor="producer-location">Localização</Label>
+                        <Input
+                          id="producer-location"
                           value={producerForm.location} 
                           onChange={(e) => setProducerForm({ ...producerForm, location: e.target.value })} 
                           placeholder="Ex: Zona Rural, Jardim/MS" 
@@ -987,8 +1042,9 @@ const Admin = () => {
                       </div>
 
                       <div>
-                        <Label>História do Produtor</Label>
-                        <Textarea 
+                        <Label htmlFor="producer-bio">História do Produtor</Label>
+                        <Textarea
+                          id="producer-bio"
                           value={producerForm.bio} 
                           onChange={(e) => setProducerForm({ ...producerForm, bio: e.target.value })} 
                           rows={3}
@@ -996,8 +1052,9 @@ const Admin = () => {
                       </div>
 
                       <div>
-                        <Label>Foto do Produtor ou Propriedade</Label>
+                        <Label htmlFor="producer-image">Foto do Produtor ou Propriedade</Label>
                         <Input
+                          id="producer-image"
                           type="file"
                           accept="image/*"
                           onChange={(e) => {
@@ -1022,9 +1079,9 @@ const Admin = () => {
                         )}
                       </div>
 
-                      <Button type="submit" className="w-full">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Criar Produtor e Liberar Login
+                      <Button type="submit" className="w-full" disabled={creatingProducer}>
+                        {creatingProducer ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4 mr-2" />}
+                        {creatingProducer ? "Cadastrando…" : "Criar Produtor e Liberar Login"}
                       </Button>
                     </form>
                   </CardContent>
@@ -1060,24 +1117,27 @@ const Admin = () => {
                     {myStoreForm ? (
                       <form onSubmit={handleSaveMyStore} className="space-y-4">
                         <div>
-                          <Label>Nome da Propriedade / Loja</Label>
-                          <Input 
+                          <Label htmlFor="store-name">Nome da Propriedade / Loja</Label>
+                          <Input
+                            id="store-name"
                             value={myStoreForm.name} 
                             onChange={(e) => setMyStoreForm({ ...myStoreForm, name: e.target.value })} 
                           />
                         </div>
 
                         <div>
-                          <Label>Localização</Label>
-                          <Input 
+                          <Label htmlFor="store-location">Localização</Label>
+                          <Input
+                            id="store-location"
                             value={myStoreForm.location || ""} 
                             onChange={(e) => setMyStoreForm({ ...myStoreForm, location: e.target.value })} 
                           />
                         </div>
 
                         <div>
-                          <Label>Sua História / Biografia</Label>
-                          <Textarea 
+                          <Label htmlFor="store-bio">Sua História / Biografia</Label>
+                          <Textarea
+                            id="store-bio"
                             value={myStoreForm.bio || ""} 
                             onChange={(e) => setMyStoreForm({ ...myStoreForm, bio: e.target.value })} 
                             rows={4}
@@ -1085,8 +1145,9 @@ const Admin = () => {
                         </div>
 
                         <div>
-                          <Label>Foto do Produtor ou Propriedade</Label>
-                          <Input 
+                          <Label htmlFor="store-image">Foto do Produtor ou Propriedade</Label>
+                          <Input
+                            id="store-image"
                             type="file" 
                             accept="image/*" 
                             onChange={(e) => {
@@ -1114,7 +1175,10 @@ const Admin = () => {
                           )}
                         </div>
 
-                        <Button type="submit" className="w-full">Salvar Dados da Loja</Button>
+                        <Button type="submit" className="w-full" disabled={savingStore}>
+                          {savingStore && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                          {savingStore ? "Salvando…" : "Salvar Dados da Loja"}
+                        </Button>
                       </form>
                     ) : (
                       <p className="text-muted-foreground text-sm">Sua conta ainda não possui uma loja associada.</p>
@@ -1126,14 +1190,15 @@ const Admin = () => {
                 <Card>
                   <CardHeader>
                     <CardTitle className="font-artisan flex items-center gap-2">
-                      <KeyRound className="h-5 w-5 text-primary" /> Alterar Sua Senha
+                      <KeyRound className="h-5 w-5 text-primary-text" /> Alterar Sua Senha
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleChangeMyPassword} className="space-y-4">
                       <div>
-                        <Label>Nova Senha</Label>
-                        <Input 
+                        <Label htmlFor="store-password">Nova Senha</Label>
+                        <Input
+                          id="store-password"
                           type="password" 
                           placeholder="Digite a nova senha" 
                           value={newPassword}
@@ -1161,8 +1226,9 @@ const Admin = () => {
               <CardContent>
                 {isSuperAdmin && producers.length > 0 && (
                   <div className="mb-6">
-                    <Label>Produtor</Label>
+                    <Label htmlFor="fulfillment-producer">Produtor</Label>
                     <select
+                      id="fulfillment-producer"
                       value={selectedFulfillmentProducerId}
                       onChange={(e) => setSelectedFulfillmentProducerId(e.target.value)}
                       className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm"
@@ -1178,31 +1244,35 @@ const Admin = () => {
                   <form onSubmit={handleFulfillmentSubmit} className="space-y-5">
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div>
-                        <Label>Responsável pela expedição *</Label>
+                        <Label htmlFor="fulfillment-contact-name">Responsável pela expedição *</Label>
                         <Input
+                          id="fulfillment-contact-name"
                           value={fulfillmentForm.contactName}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactName: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>Telefone *</Label>
+                        <Label htmlFor="fulfillment-phone">Telefone *</Label>
                         <Input
+                          id="fulfillment-phone"
                           inputMode="tel"
                           value={fulfillmentForm.contactPhone}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactPhone: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>E-mail operacional</Label>
+                        <Label htmlFor="fulfillment-email">E-mail operacional</Label>
                         <Input
+                          id="fulfillment-email"
                           type="email"
                           value={fulfillmentForm.contactEmail}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactEmail: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>CPF/CNPJ do remetente</Label>
+                        <Label htmlFor="fulfillment-tax-id">CPF/CNPJ do remetente</Label>
                         <Input
+                          id="fulfillment-tax-id"
                           inputMode="numeric"
                           value={fulfillmentForm.taxId}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, taxId: e.target.value })}
@@ -1212,8 +1282,9 @@ const Admin = () => {
 
                     <div className="grid sm:grid-cols-[1fr_2fr_1fr] gap-3">
                       <div>
-                        <Label>CEP de origem *</Label>
+                        <Label htmlFor="fulfillment-postal-code">CEP de origem *</Label>
                         <Input
+                          id="fulfillment-postal-code"
                           inputMode="numeric"
                           maxLength={9}
                           value={fulfillmentForm.originPostalCode}
@@ -1221,15 +1292,17 @@ const Admin = () => {
                         />
                       </div>
                       <div>
-                        <Label>Logradouro *</Label>
+                        <Label htmlFor="fulfillment-street">Logradouro *</Label>
                         <Input
+                          id="fulfillment-street"
                           value={fulfillmentForm.originStreet}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originStreet: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>Número *</Label>
+                        <Label htmlFor="fulfillment-number">Número *</Label>
                         <Input
+                          id="fulfillment-number"
                           value={fulfillmentForm.originNumber}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originNumber: e.target.value })}
                         />
@@ -1238,29 +1311,33 @@ const Admin = () => {
 
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div>
-                        <Label>Complemento</Label>
+                        <Label htmlFor="fulfillment-complement">Complemento</Label>
                         <Input
+                          id="fulfillment-complement"
                           value={fulfillmentForm.originComplement}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originComplement: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>Bairro *</Label>
+                        <Label htmlFor="fulfillment-neighborhood">Bairro *</Label>
                         <Input
+                          id="fulfillment-neighborhood"
                           value={fulfillmentForm.originNeighborhood}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originNeighborhood: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>Cidade *</Label>
+                        <Label htmlFor="fulfillment-city">Cidade *</Label>
                         <Input
+                          id="fulfillment-city"
                           value={fulfillmentForm.originCity}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originCity: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>UF *</Label>
+                        <Label htmlFor="fulfillment-state">UF *</Label>
                         <Input
+                          id="fulfillment-state"
                           maxLength={2}
                           value={fulfillmentForm.originState}
                           onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originState: e.target.value.toUpperCase() })}
@@ -1269,16 +1346,17 @@ const Admin = () => {
                     </div>
 
                     <div>
-                      <Label>Instruções ou restrições especiais</Label>
+                      <Label htmlFor="fulfillment-instructions">Instruções ou restrições especiais</Label>
                       <Textarea
+                        id="fulfillment-instructions"
                         rows={3}
                         value={fulfillmentForm.specialInstructions}
                         onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, specialInstructions: e.target.value })}
                       />
                     </div>
 
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
+                    <label htmlFor="fulfillment-active" className="flex items-center gap-2 cursor-pointer">
+                      <input id="fulfillment-active"
                         type="checkbox"
                         checked={fulfillmentForm.isActive}
                         onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, isActive: e.target.checked })}
@@ -1306,7 +1384,7 @@ const Admin = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <CardTitle className="font-artisan flex items-center gap-2">
-                        <PlugZap className="h-5 w-5 text-primary" /> Melhor Envio
+                        <PlugZap className="h-5 w-5 text-primary-text" /> Melhor Envio
                       </CardTitle>
                       <p className="mt-2 text-sm text-muted-foreground">
                         OAuth do frete. Os tokens rotativos ficam criptografados no Vault e nunca chegam ao navegador.
