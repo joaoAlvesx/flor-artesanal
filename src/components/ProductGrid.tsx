@@ -1,36 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, Search, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Heart, ShoppingCart, Star, Store } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { loadCatalogProducts, formatPrice, type CatalogProduct as Product } from "@/lib/products";
+import { Button } from "@/components/ui/button";
+import ProductCard from "@/components/ProductCard";
+import { loadCatalogProducts, type CatalogProduct } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
-import { useCart } from "@/context/useCart";
-import { useWishlist } from "@/context/useWishlist";
 
-const ProductGrid = () => {
-  const { toast } = useToast();
-  const { addItem, openCart } = useCart();
-  const { toggleWishlist, isInWishlist } = useWishlist();
-  const [products, setProducts] = useState<Product[]>([]);
+const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+// limit: na página inicial mostra só uma vitrine (novidades primeiro) e um link para /produtos.
+// Sem limit (página /produtos) mostra busca e filtro, guardados na URL (?q= e ?categoria=) para links e "voltar".
+const ProductGrid = ({ limit }: { limit?: number }) => {
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const category = params.get("categoria") ?? "";
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [producers, setProducers] = useState<Producer[]>([]);
-  
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [currentImgIdx, setCurrentImgIdx] = useState<number>(0);
-
-  const fetchData = async () => {
-    const [dataProducts, dataProducers] = await Promise.all([
-      loadCatalogProducts(),
-      loadCatalogProducers(),
-    ]);
-    setProducts(dataProducts);
-    setProducers(dataProducers);
-  };
 
   useEffect(() => {
+    const fetchData = async () => {
+      const [dataProducts, dataProducers] = await Promise.all([loadCatalogProducts(), loadCatalogProducers()]);
+      setProducts(dataProducts);
+      setProducers(dataProducers);
+    };
     fetchData();
 
     window.addEventListener("products:updated", fetchData);
@@ -39,248 +34,111 @@ const ProductGrid = () => {
     return () => {
       window.removeEventListener("products:updated", fetchData);
       window.removeEventListener("producers:updated", fetchData);
-      window.removeEventListener("storage", fetchData); 
+      window.removeEventListener("storage", fetchData);
     };
   }, []);
 
-  const handleAddToCart = (product: Product, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation(); 
-    addItem(product);
-    toast({ title: "Adicionado ao carrinho!", description: product.name });
-    openCart();
-  };
+  const setParam = (key: string, value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
 
-  const handleWishlist = (product: Product, e: React.MouseEvent) => {
-    e.stopPropagation(); 
-    const active = isInWishlist(product.id);
-
-    const imageString = Array.isArray(product.image) ? product.image[0] : product.image;
-
-    toggleWishlist({
-      ...product,
-      image: imageString
-    });
-
-    toast({ 
-      title: active ? "Removido dos favoritos" : "Salvo na lista de desejos!", 
-      description: product.name 
-    });
-  };
-
-  const getImagesArray = (img: string | string[]): string[] => {
-    if (Array.isArray(img)) return img;
-    return img ? [img] : [];
-  };
+  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const terms = normalize(query.trim());
+  const shown = limit
+    ? [...products].sort((a, b) => Number(!!b.isNew) - Number(!!a.isNew)).slice(0, limit)
+    : products.filter((p) => {
+        if (category && p.category !== category) return false;
+        if (!terms) return true;
+        const producer = producers.find((pr) => pr.id === p.producerId)?.name ?? "";
+        return normalize(`${p.name} ${p.category} ${p.description} ${producer}`).includes(terms);
+      });
 
   return (
-    <section id="produtos" className="py-16 sm:py-24 bg-gradient-white">
+    <section id="produtos" className="py-12 sm:py-20">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-10 sm:mb-16">
+        <div className="mb-8 text-center sm:mb-12">
           <Badge variant="secondary" className="mb-4">Nossos Produtos</Badge>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-artisan font-bold text-foreground mb-4 sm:mb-6">
+          <h2 className="mb-4 font-artisan text-3xl font-bold text-foreground sm:text-4xl md:text-5xl">
             Sabores do<span className="text-primary-text"> Nosso Chão</span>
           </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="mx-auto max-w-2xl text-base text-muted-foreground sm:text-lg">
             Produtos artesanais feitos com receitas de família por produtores locais de Jardim/MS.
           </p>
         </div>
 
+        {!limit && products.length > 0 && (
+          <div className="mb-6 space-y-3 md:mb-10">
+            <div className="relative mx-auto max-w-xl">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                inputMode="search"
+                value={query}
+                onChange={(e) => setParam("q", e.target.value)}
+                placeholder="Buscar mel, queijo, produtor…"
+                aria-label="Buscar produtos"
+                className="h-11 pl-9 text-base"
+              />
+            </div>
+            {categories.length > 1 && (
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap md:justify-center" role="group" aria-label="Filtrar por categoria">
+                {["", ...categories].map((c) => (
+                  <button
+                    key={c || "todas"}
+                    type="button"
+                    aria-pressed={category === c}
+                    onClick={() => setParam("categoria", c)}
+                    className={cn(
+                      "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+                      category === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted",
+                    )}
+                  >
+                    {c || "Todos"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {products.length === 0 ? (
-          <div className="text-center py-12 bg-card/40 rounded-xl border border-border/40 max-w-lg mx-auto">
-            <p className="text-muted-foreground text-base mb-2">Nenhum produto cadastrado no momento.</p>
+          <div className="mx-auto max-w-lg rounded-xl border border-border bg-card/40 py-12 text-center">
+            <p className="mb-2 text-base text-muted-foreground">Nenhum produto cadastrado no momento.</p>
             <p className="text-xs text-muted-foreground">
               Acesse a área <Link to="/admin" className="text-primary-text underline">/admin</Link> para cadastrar produtos e vinculá-los aos produtores.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {products.map((product) => {
-              const producer = producers.find((p) => p.id === product.producerId);
-              const imagesArray = getImagesArray(product.image);
-              
-              // -------------------------------------------------------------
-              // DECLARAÇÃO DA VARIÁVEL QUE FALTAVA
-              // -------------------------------------------------------------
-              const isFav = isInWishlist(product.id);
-
-              return (
-                <Card 
-                  key={product.id} 
-                  onClick={() => {
-                    setSelectedProduct(product);
-                    setCurrentImgIdx(0);
-                  }}
-                  className="group hover:shadow-warm transition-organic bg-card/90 backdrop-blur-sm border border-border/50 cursor-pointer flex flex-col justify-between overflow-hidden"
-                >
-                  <div>
-                    {/* CONTAINER DA IMAGEM COM PROPORÇÃO 1:1 (QUADRADA) */}
-                    <div className="relative overflow-hidden rounded-t-lg bg-muted">
-                      <img
-                        src={imagesArray[0] || ""} 
-                        alt={product.name}
-                        className="w-full aspect-square object-cover group-hover:scale-105 transition-organic"
-                      />
-                      <div className="absolute top-3 left-3 space-y-1.5 flex flex-col items-start">
-                        {product.isNew && <Badge className="bg-primary text-primary-foreground">Novo</Badge>}
-                        <Badge variant="secondary">{product.category}</Badge>
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="absolute top-3 right-3 bg-background/80 hover:bg-background text-foreground z-10"
-                        aria-label={isFav ? `Remover ${product.name} dos favoritos` : `Favoritar ${product.name}`}
-                        onClick={(e) => handleWishlist(product, e)}
-                      >
-                        <Heart 
-                          className={`h-4 w-4 transition-colors ${
-                            isFav ? "fill-red-500 text-red-500" : "text-muted-foreground"
-                          }`} 
-                        />
-                      </Button>
-
-                      <div className="absolute inset-0 bg-foreground/20 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-organic flex items-center justify-center">
-                        <Button
-                          className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                        >
-                          <ShoppingCart className="h-4 w-4 mr-2" />
-                          Visualizar Detalhes
-                        </Button>
-                      </div>
-                    </div>
-
-                    <CardContent className="p-6">
-                      {producer && (
-                        <Link 
-                          to={`/produtor/${encodeURIComponent(producer.slug)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1.5 text-xs text-primary-text font-medium hover:underline mb-2 bg-primary/10 px-2.5 py-1 rounded-full"
-                        >
-                          <Store className="h-3.5 w-3.5" />
-                          <span>{producer.name}</span>
-                        </Link>
-                      )}
-
-                      <div className="flex items-center space-x-1 mb-2">
-                        <div className="flex items-center">
-                          {[...Array(5)].map((_, i) => (
-                            <Star key={i} className="h-4 w-4 text-primary fill-primary" />
-                          ))}
-                        </div>
-                      </div>
-
-                      <h3 className="font-semibold text-lg text-foreground mb-2">{product.name}</h3>
-                      <p className="text-muted-foreground text-sm mb-4 truncate">{product.description}</p>
-                    </CardContent>
-                  </div>
-
-                  <CardContent className="p-6 pt-0">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-2xl font-bold text-primary-text">{formatPrice(product.price)}</span>
-                        {product.originalPrice && (
-                          <span className="text-sm text-muted-foreground line-through">
-                            {formatPrice(product.originalPrice)}
-                          </span>
-                        )}
-                      </div>
-                      <Button size="sm" variant="outline" aria-label={`Adicionar ${product.name} ao carrinho`} onClick={(e) => handleAddToCart(product, e)}>
-                        <ShoppingCart className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+          shown.length === 0 ? (
+            <div className="py-12 text-center text-muted-foreground">
+              <p className="mb-4">Nenhum produto encontrado.</p>
+              <Button variant="outline" onClick={() => setParams({}, { replace: true })}>
+                <X className="mr-2 h-4 w-4" /> Limpar filtros
+              </Button>
+            </div>
+          ) : (
+          <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+            {shown.map((product) => (
+              <ProductCard key={product.id} product={product} producer={producers.find((p) => p.id === product.producerId)} />
+            ))}
           </div>
+          )
         )}
 
-        {/* MODAL COM PROPORÇÃO 4:3 */}
-        <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && setSelectedProduct(null)}>
-          {selectedProduct && (() => {
-            const producer = producers.find((p) => p.id === selectedProduct.producerId);
-            const imagesArray = getImagesArray(selectedProduct.image);
-
-            return (
-              <DialogContent
-                closeButtonClassName="z-50 grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground opacity-100 hover:bg-background"
-                className="max-w-xl w-[calc(100%-2rem)] bg-card/95 border border-border/80 text-foreground rounded-lg p-0 overflow-hidden shadow-2xl">
-                <div className="relative bg-muted">
-                  <img 
-                    src={imagesArray[currentImgIdx] || ""} 
-                    alt={selectedProduct.name} 
-                    className="w-full aspect-[4/3] object-cover"
-                  />
-
-                  {imagesArray.length > 1 && (
-                    <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-2 bg-background/60 backdrop-blur-sm p-1.5 rounded-md z-40">
-                      {imagesArray.map((img, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          aria-label={`Ver foto ${idx + 1} de ${imagesArray.length}`}
-                          aria-pressed={currentImgIdx === idx}
-                          onClick={() => setCurrentImgIdx(idx)}
-                          className={`w-10 h-10 overflow-hidden rounded border-2 transition-all ${currentImgIdx === idx ? 'border-primary scale-105' : 'border-transparent opacity-80 hover:opacity-100'}`}
-                        >
-                          <img src={img} alt={`${selectedProduct.name}, foto ${idx + 1}`} className="h-full w-full object-cover" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-5 sm:p-8 space-y-4">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {selectedProduct.isNew && <Badge className="bg-primary text-primary-foreground">Novo</Badge>}
-                    <Badge variant="secondary">{selectedProduct.category}</Badge>
-                    {producer && (
-                      <Link 
-                        to={`/produtor/${encodeURIComponent(producer.slug)}`}
-                        onClick={() => setSelectedProduct(null)}
-                        className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary-text px-2.5 py-0.5 rounded-full hover:underline font-medium"
-                      >
-                        <Store className="h-3 w-3" />
-                        <span>{producer.name}</span>
-                      </Link>
-                    )}
-                  </div>
-
-                  <DialogTitle className="font-artisan text-2xl sm:text-3xl font-bold text-foreground">
-                    {selectedProduct.name}
-                  </DialogTitle>
-
-                  <DialogDescription className="text-muted-foreground text-sm sm:text-base leading-relaxed pt-2">
-                    {selectedProduct.description || "Sem descrição disponível para este produto da roça."}
-                  </DialogDescription>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-6 border-t border-border/50">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold text-primary-text">{formatPrice(selectedProduct.price)}</span>
-                      {selectedProduct.originalPrice && (
-                        <span className="text-base text-muted-foreground line-through">
-                          {formatPrice(selectedProduct.originalPrice)}
-                        </span>
-                      )}
-                    </div>
-
-                    <Button 
-                      size="lg"
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground w-full sm:w-auto"
-                      onClick={() => {
-                        handleAddToCart(selectedProduct);
-                        setSelectedProduct(null); 
-                      }}
-                    >
-                      <ShoppingCart className="h-5 w-5 mr-2" />
-                      Adicionar à Sacola
-                    </Button>
-                  </div>
-                </div>
-              </DialogContent>
-            );
-          })()}
-        </Dialog>
+        {limit && products.length > limit && (
+          <div className="mt-8 text-center">
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <Link to="/produtos">
+                Ver todos os produtos ({products.length})
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

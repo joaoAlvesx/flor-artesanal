@@ -8,107 +8,95 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* Pantanal-inspired organic color palette */
-    --background: 35 15% 97%;
-    --foreground: 25 20% 15%;
+    /* Paleta única: neutros quentes + ipê amarelo como cor de marca */
+    --background: 36 33% 97%;
+    --foreground: 27 16% 11%;
 
-    --card: 40 20% 98%;
-    --card-foreground: 25 20% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 27 16% 11%;
 
-    --popover: 40 20% 98%;
-    --popover-foreground: 25 20% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 27 16% 11%;
 
-    /* Ipê amarelo as primary color */
-    --primary: 48 95% 65%;
-    --primary-text: 48 95% 20%;
-    --primary-foreground: 25 30% 15%;
+    /* Ipê: fundo de botões e destaques; --primary-text é o tom legível para texto */
+    --primary: 45 88% 57%;
+    --primary-text: 44 100% 24%;
+    --primary-foreground: 27 16% 11%;
 
-    /* Earthy tones as secondary */
-    --secondary: 35 25% 85%;
-    --secondary-foreground: 25 20% 25%;
+    --secondary: 30 14% 93%;
+    --secondary-foreground: 27 16% 11%;
 
-    --muted: 40 15% 92%;
-    --muted-foreground: 25 15% 32%;
+    --muted: 30 14% 93%;
+    --muted-foreground: 30 8% 36%;
 
-    /* Natural green accent */
-    --accent: 85 25% 75%;
-    --accent-foreground: 25 25% 15%;
+    --accent: 30 14% 93%;
+    --accent-foreground: 27 16% 11%;
 
-    --destructive: 0 75% 60%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 35 20% 88%;
-    --input: 35 20% 90%;
-    --ring: 48 95% 26%;
+    --border: 35 21% 89%;
+    --input: 35 21% 89%;
+    --ring: 44 100% 24%;
 
-    /* Pantanal-inspired gradients */
-    --gradient-hero: linear-gradient(135deg, hsl(48 95% 65%) 0%, hsl(42 85% 60%) 50%, hsl(35 75% 55%) 100%);
-    --gradient-earth: linear-gradient(180deg, hsl(35 25% 85%) 0%, hsl(30 20% 80%) 100%);
-    --gradient-nature: linear-gradient(45deg, hsl(85 25% 75%) 0%, hsl(120 20% 70%) 100%);
-    
-    /* Organic shadows */
-    --shadow-soft: 0 4px 20px -8px hsl(25 20% 15% / 0.15);
-    --shadow-warm: 0 8px 30px -12px hsl(48 95% 65% / 0.25);
-    --shadow-natural: 0 2px 12px -4px hsl(85 25% 45% / 0.2);
+    --shadow-soft: 0 4px 20px -8px hsl(27 16% 11% / 0.15);
+    --shadow-warm: 0 8px 30px -12px hsl(27 16% 11% / 0.25);
+    --shadow-natural: 0 2px 12px -4px hsl(27 16% 11% / 0.15);
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
-    --sidebar-background: 0 0% 98%;
-
-    --sidebar-foreground: 240 5.3% 26.1%;
-
-    --sidebar-primary: 240 5.9% 10%;
-
-    --sidebar-primary-foreground: 0 0% 98%;
-
-    --sidebar-accent: 240 4.8% 95.9%;
-
-    --sidebar-accent-foreground: 240 5.9% 10%;
-
-    --sidebar-border: 220 13% 91%;
-
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 36 33% 97%;
+    --sidebar-foreground: 27 16% 11%;
+    --sidebar-primary: 45 88% 57%;
+    --sidebar-primary-foreground: 27 16% 11%;
+    --sidebar-accent: 30 14% 93%;
+    --sidebar-accent-foreground: 27 16% 11%;
+    --sidebar-border: 35 21% 89%;
+    --sidebar-ring: 44 100% 24%;
   }
 
   .dark {
-    /* Dark mode with warm earth tones */
-    --background: 25 25% 8%;
-    --foreground: 35 15% 92%;
+    --background: 30 11% 7%;
+    --foreground: 38 23% 93%;
 
-    --card: 25 20% 12%;
-    --card-foreground: 35 15% 92%;
+    --card: 30 11% 11%;
+    --card-foreground: 38 23% 93%;
 
-    --popover: 25 20% 12%;
-    --popover-foreground: 35 15% 92%;
+    --popover: 30 11% 11%;
+    --popover-foreground: 38 23% 93%;
 
-    --primary: 48 90% 60%;
-    --primary-text: 48 90% 65%;
-    --gradient-earth: linear-gradient(180deg, hsl(30 15% 20%) 0%, hsl(25 20% 12%) 100%);
-    --primary-foreground: 25 30% 10%;
+    --primary: 45 90% 61%;
+    --primary-text: 45 90% 61%;
+    --primary-foreground: 27 16% 11%;
 
-    --secondary: 30 15% 20%;
-    --secondary-foreground: 35 15% 85%;
+    --secondary: 30 10% 16%;
+    --secondary-foreground: 38 23% 93%;
 
-    --muted: 25 15% 18%;
-    --muted-foreground: 35 10% 65%;
+    --muted: 30 10% 16%;
+    --muted-foreground: 35 8% 68%;
 
-    --accent: 85 20% 25%;
-    --accent-foreground: 85 15% 85%;
+    --accent: 30 10% 16%;
+    --accent-foreground: 38 23% 93%;
 
-    --destructive: 0 65% 50%;
+    --destructive: 0 65% 55%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 25 15% 22%;
-    --input: 25 15% 22%;
-    --ring: 48 90% 60%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --border: 30 10% 16%;
+    --input: 30 10% 20%;
+    --ring: 45 90% 61%;
+
+    --shadow-soft: 0 4px 20px -8px hsl(0 0% 0% / 0.5);
+    --shadow-warm: 0 8px 30px -12px hsl(0 0% 0% / 0.6);
+    --shadow-natural: 0 2px 12px -4px hsl(0 0% 0% / 0.5);
+
+    --sidebar-background: 30 11% 7%;
+    --sidebar-foreground: 38 23% 93%;
+    --sidebar-primary: 45 90% 61%;
+    --sidebar-primary-foreground: 27 16% 11%;
+    --sidebar-accent: 30 10% 16%;
+    --sidebar-accent-foreground: 38 23% 93%;
+    --sidebar-border: 30 10% 16%;
+    --sidebar-ring: 45 90% 61%;
   }
 }
 
@@ -119,6 +107,11 @@ All colors MUST be HSL.
 
   html {
     scroll-padding-top: 4rem;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -137,17 +130,6 @@ All colors MUST be HSL.
   }
 
   /* Custom utility classes */
-  .bg-gradient-hero {
-    background: var(--gradient-hero);
-  }
-
-  .bg-gradient-earth {
-    background: var(--gradient-earth);
-  }
-
-  .bg-gradient-nature {
-    background: var(--gradient-nature);
-  }
 
   .shadow-soft {
     box-shadow: var(--shadow-soft);

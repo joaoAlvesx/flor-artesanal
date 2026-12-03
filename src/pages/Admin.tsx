@@ -601,7 +601,7 @@ const Admin = () => {
   // TELA DE LOGIN (Se não estiver autenticado)
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-earth px-4">
+      <div className="min-h-screen flex items-center justify-center bg-muted px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <CardTitle className="font-artisan text-3xl text-foreground">Acesso ao Painel</CardTitle>
@@ -646,7 +646,7 @@ const Admin = () => {
 
   if (!hasPanelAccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-earth px-4">
+      <div className="min-h-screen flex items-center justify-center bg-muted px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <CardTitle className="font-artisan text-3xl text-foreground">Acesso ao Painel</CardTitle>

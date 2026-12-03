@@ -2,93 +2,56 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Heart } from "lucide-react";
 import heroImage from "@/assets/hero-pantanal.jpg";
 
-const Hero = () => {
-  // Função para rolar suavemente até as seções
-  const handleScrollTo = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-    }
-  };
+const features = ["100% Artesanal", "Materiais Naturais", "Direto do Produtor"];
 
-  return (
-    <section id="home" className="relative min-h-[85vh] sm:min-h-[90vh] flex items-center justify-center overflow-hidden">
-      {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ 
-          backgroundImage: `url(${heroImage})`,
-          filter: "brightness(0.7)"
-        }}
-      />
-      
-      {/* Gradient Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-r from-foreground/50 via-foreground/30 to-transparent" />
-      
-      {/* Content */}
-      <div className="relative z-10 container mx-auto px-4 text-center">
-        <div className="max-w-4xl mx-auto">
-          {/* Badge */}
-          <div className="inline-flex items-center space-x-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-6 sm:mb-8 backdrop-blur-sm">
-            <Heart className="h-4 w-4" />
-            <span className="text-xs sm:text-sm font-medium">Feito com amor no coração do Pantanal</span>
-          </div>
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
-          {/* Main Heading */}
-          <h1 className="text-4xl sm:text-5xl md:text-7xl font-artisan font-bold text-background mb-6 leading-tight">
-            Sabor que
-            <span className="block text-primary"> Vem da Roça</span>
-          </h1>
+// Texto fica sobre a foto: usa branco/preto fixos para não inverter no tema escuro.
+const Hero = () => (
+  <section id="home" className="relative flex min-h-[70svh] items-center overflow-hidden md:min-h-[85vh]">
+    <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/30 md:bg-gradient-to-r" />
 
-          {/* Subheading */}
-          <p className="text-base sm:text-xl md:text-2xl text-background/90 mb-10 sm:mb-12 max-w-2xl mx-auto leading-relaxed px-2 sm:px-0">
-            Mel, queijos, doces e outras delícias artesanais do Mato Grosso do Sul.
-            Do produtor direto pra sua mesa.
-          </p>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-6 px-4 sm:px-0">
-            {/* Botão 1: Explorar Produtos */}
-            <Button 
-              size="lg" 
-              className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-4 text-base sm:text-lg font-medium shadow-warm transition-organic w-full sm:w-auto"
-              onClick={() => handleScrollTo("produtos")}
-            >
-              Explorar Produtos
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Button>
-            
-            <Button 
-              variant="outline" 
-              size="lg"
-              className="border-background text-black bg-background px-8 py-4 text-base sm:text-lg font-medium backdrop-blur-sm transition-organic w-full sm:w-auto"
-              onClick={() => handleScrollTo("produtores")}
-            >
-              Conhecer Produtores
-            </Button>
-          </div>
-
-          {/* Features */}
-          <div className="flex flex-wrap items-center justify-center gap-x-6 sm:space-x-8 gap-y-2 mt-12 sm:mt-16 px-2 text-background/80">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 bg-primary rounded-full"></span>
-              <span className="text-xs sm:text-sm">100% Artesanal</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 bg-primary rounded-full"></span>
-              <span className="text-xs sm:text-sm">Materiais Naturais</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 bg-primary rounded-full"></span>
-              <span className="text-xs sm:text-sm">Direto do Produtor</span>
-            </div>
-          </div>
-        </div>
+    <div className="relative z-10 mx-auto w-full max-w-4xl px-5 py-12 text-center">
+      <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-black/30 px-4 py-2 text-primary backdrop-blur-sm">
+        <Heart className="h-4 w-4" />
+        <span className="text-xs font-medium sm:text-sm">Feito com amor no coração do Pantanal</span>
       </div>
 
-        
-    </section>
-  );
-};
+      <h1 className="mb-5 font-artisan text-4xl font-bold leading-tight text-white sm:text-5xl md:text-7xl">
+        Sabor que
+        <span className="block text-primary">Vem da Roça</span>
+      </h1>
+
+      <p className="mx-auto mb-8 max-w-2xl text-base leading-relaxed text-white/90 sm:text-xl md:mb-12 md:text-2xl">
+        Mel, queijos, doces e outras delícias artesanais do Mato Grosso do Sul. Do produtor direto pra sua mesa.
+      </p>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-center sm:gap-4">
+        <Button size="lg" className="h-12 text-base shadow-warm sm:px-8" onClick={() => scrollTo("produtos")}>
+          Explorar Produtos
+          <ArrowRight className="ml-2 h-5 w-5" />
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          className="h-12 border-white/70 bg-transparent text-base text-white hover:bg-white/10 hover:text-white sm:px-8"
+          onClick={() => scrollTo("produtores")}
+        >
+          Conhecer Produtores
+        </Button>
+      </div>
+
+      <ul className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-white/80 sm:text-sm md:mt-16">
+        {features.map((f) => (
+          <li key={f} className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            {f}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+);
 
 export default Hero;

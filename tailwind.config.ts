@@ -71,11 +71,6 @@ export default {
         "2xl": "1rem",
         "3xl": "1.5rem",
       },
-      backgroundImage: {
-        "gradient-hero": "var(--gradient-hero)",
-        "gradient-earth": "var(--gradient-earth)",
-        "gradient-nature": "var(--gradient-nature)",
-      },
       boxShadow: {
         soft: "var(--shadow-soft)",
         warm: "var(--shadow-warm)",

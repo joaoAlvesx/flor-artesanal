@@ -35,7 +35,7 @@ const ProducerGrid = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
           {producers.map((producer) => (
             <Card key={producer.id} className="group hover:shadow-warm transition-organic border border-border/50 bg-card overflow-hidden">
               <CardContent className="p-6 text-center flex flex-col items-center">
