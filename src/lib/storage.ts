@@ -101,3 +101,12 @@ export async function deleteCatalogImages(urls: string[]): Promise<void> {
   const { error } = await supabase.storage.from(BUCKET).remove(paths);
   if (error) throw error;
 }
+
+// Limpeza de imagens que não podem bloquear a operação principal (ex.: foto antiga após trocar)
+export async function cleanupCatalogImages(urls: string[]): Promise<void> {
+  try {
+    await deleteCatalogImages(urls);
+  } catch {
+    console.error("Não foi possível remover imagens antigas do Storage.");
+  }
+}

@@ -1,0 +1,103 @@
+import { useState, type FormEvent } from "react";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { saveProducer, type Producer } from "@/lib/producers";
+import { cleanupCatalogImages, uploadProducerImage, validateImageFile } from "@/lib/storage";
+
+// Dados públicos do produtor (nome, local, história, foto). Usado pelo produtor na própria loja
+// e pelo super admin para corrigir o cadastro de qualquer produtor. O slug (URL) não muda ao renomear.
+export default function ProducerProfileForm({ producer, idPrefix, submitLabel, onSaved }: {
+  producer: Producer;
+  idPrefix: string;
+  submitLabel: string;
+  onSaved: (updated: Producer) => void;
+}) {
+  const { toast } = useToast();
+  const [form, setForm] = useState(producer);
+  const [image, setImage] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    if (!form.name.trim()) {
+      toast({ title: "Informe o nome do produtor", variant: "destructive" });
+      return;
+    }
+    const previousImage = form.image;
+    let uploadedImage: string | null = null;
+    setSaving(true);
+    try {
+      let updated: Producer;
+      try {
+        uploadedImage = image ? await uploadProducerImage(image, form.id) : null;
+        updated = { ...form, name: form.name.trim(), image: uploadedImage ?? form.image };
+        const success = await saveProducer(updated);
+        if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
+        if (!success) throw new Error("O banco recusou a alteração.");
+      } catch (error) {
+        if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+        toast({
+          title: "Não foi possível salvar os dados do produtor",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (image && previousImage) await cleanupCatalogImages([previousImage]);
+      setForm(updated);
+      setImage(null);
+      toast({ title: "Dados do produtor salvos" });
+      onSaved(updated);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-name`}>Nome da propriedade / loja *</Label>
+        <Input id={`${idPrefix}-name`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-location`}>Localização</Label>
+        <Input id={`${idPrefix}-location`} value={form.location || ""} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-bio`}>História / biografia</Label>
+        <Textarea id={`${idPrefix}-bio`} value={form.bio || ""} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={4} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-image`}>Foto do produtor ou da propriedade</Label>
+        <Input
+          id={`${idPrefix}-image`}
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            if (!file) return;
+            try {
+              validateImageFile(file);
+              setImage(file);
+            } catch (error) {
+              e.target.value = "";
+              setImage(null);
+              toast({ title: "Imagem inválida", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+            }
+          }}
+        />
+        {image && <p className="text-xs text-muted-foreground">Nova foto: {image.name}</p>}
+        {form.image && <img src={form.image} alt="Foto atual" className="h-24 w-24 rounded-md object-cover" />}
+      </div>
+      <Button type="submit" size="lg" className="w-full" disabled={saving}>
+        {saving && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+        {saving ? "Salvando…" : submitLabel}
+      </Button>
+    </form>
+  );
+}

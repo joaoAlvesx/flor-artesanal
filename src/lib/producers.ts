@@ -52,15 +52,11 @@ export async function loadCatalogProducers(): Promise<Producer[]> {
   return data.map(toProducer);
 }
 
-export async function loadProducerBySlug(slug: string): Promise<Producer | null> {
-  try {
-    const { data, error } = await supabase.from("catalog_producers").select("*").eq("slug", slug).single();
-    if (error) throw error;
-    return toProducer(data);
-  } catch (error) {
-    console.error("Erro ao carregar produtor por slug.");
-    return null;
-  }
+// null = não existe (ou não está publicado); erro de rede/banco lança, para a página não dizer "não encontrado"
+export async function fetchProducerBySlug(slug: string): Promise<Producer | null> {
+  const { data, error } = await supabase.from("catalog_producers").select("*").eq("slug", slug).maybeSingle();
+  if (error) throw error;
+  return data ? toProducer(data) : null;
 }
 
 export async function loadProducerByUserId(userId: string): Promise<Producer | null> {

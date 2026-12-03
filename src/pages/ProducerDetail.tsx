@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, MapPin, Store } from "lucide-react";
-import { loadProducerBySlug, type Producer } from "@/lib/producers";
-import { loadCatalogProducts, type CatalogProduct as Product } from "@/lib/products";
+import { fetchProducerBySlug, type Producer } from "@/lib/producers";
+import { fetchCatalogProducts, type CatalogProduct as Product } from "@/lib/products";
 
 const ProducerDetail = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -18,23 +18,42 @@ const ProducerDetail = () => {
   useDocumentTitle(producer?.name ?? "Produtor");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchData = async () => {
-      if (!slug) return;
-      setLoading(true);
-      const producerData = await loadProducerBySlug(slug);
-      
-      if (producerData) {
+    if (!slug) return;
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    (async () => {
+      try {
+        const producerData = await fetchProducerBySlug(slug);
+        const producerProducts = producerData ? await fetchCatalogProducts(producerData.id) : [];
+        if (!active) return;
         setProducer(producerData);
-        const producerProducts = await loadCatalogProducts(producerData.id);
         setProducts(producerProducts);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
-    };
+    })();
+    return () => { active = false; };
+  }, [slug, attempt]);
 
-    fetchData();
-  }, [slug]);
+  if (failed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center">
+        <h2 className="font-artisan text-2xl font-bold">Não foi possível carregar este produtor</h2>
+        <p className="text-muted-foreground">Verifique sua conexão e tente de novo.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
+          <Button asChild variant="outline"><Link to="/produtores">Ver produtores</Link></Button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

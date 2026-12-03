@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import AdminAttention from "@/components/AdminAttention";
+import ProducerProfileForm from "@/components/ProducerProfileForm";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { melhorEnvioAttention } from "@/lib/melhorEnvioAttention";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -38,7 +40,7 @@ import {
   type MelhorEnvioConnectionStatus,
 } from "@/lib/melhorEnvio";
 import {
-  deleteCatalogImages,
+  cleanupCatalogImages,
   uploadProducerImage,
   uploadProductImages,
   validateImageFile,
@@ -73,13 +75,6 @@ const emptyProducerCreateForm = {
   bio: "",
 };
 
-async function cleanupCatalogImages(urls: string[]): Promise<void> {
-  try {
-    await deleteCatalogImages(urls);
-  } catch (error) {
-    console.error("Não foi possível remover imagens antigas do Storage.");
-  }
-}
 
 const Admin = () => {
   useDocumentTitle("Painel");
@@ -106,14 +101,13 @@ const Admin = () => {
   // Forms
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [producerForm, setProducerForm] = useState(emptyProducerCreateForm);
-  const [myStoreForm, setMyStoreForm] = useState<Producer | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
   const [creatingProducer, setCreatingProducer] = useState(false);
-  const [savingStore, setSavingStore] = useState(false);
+  const [editingProducer, setEditingProducer] = useState<Producer | null>(null);
+  const [deletingProducerId, setDeletingProducerId] = useState<string | null>(null);
   const [pendingProductImages, setPendingProductImages] = useState<PendingImage[]>([]);
   const [originalProductImages, setOriginalProductImages] = useState<string[]>([]);
   const [producerCreateImage, setProducerCreateImage] = useState<File | null>(null);
-  const [myStoreImage, setMyStoreImage] = useState<File | null>(null);
   const [selectedFulfillmentProducerId, setSelectedFulfillmentProducerId] = useState("");
   const [fulfillmentForm, setFulfillmentForm] = useState<FulfillmentProfile | null>(null);
   const [melhorEnvioStatus, setMelhorEnvioStatus] = useState<MelhorEnvioConnectionStatus | null>(null);
@@ -266,7 +260,6 @@ const Admin = () => {
       if (!isSuper) {
         const myStore = await loadProducerByUserId(session.user.id);
         setCurrentProducer(myStore);
-        setMyStoreForm(myStore);
       }
       fetchData(session.user.id, isSuper);
     } else {
@@ -528,47 +521,28 @@ const Admin = () => {
     }
   };
 
-  // --- LÓGICA DO PRODUTOR: EDITAR PRÓPRIA LOJA E SENHA ---
-  const handleSaveMyStore = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (savingStore) return;
-    if (!myStoreForm) return;
-
-    const previousImage = myStoreForm.image;
-    let uploadedImage: string | null = null;
-    let updatedStore: Producer | null = null;
-    setSavingStore(true);
+  const handleProducerDelete = async (producer: Producer) => {
+    if (deletingProducerId) return;
+    setDeletingProducerId(producer.id);
     try {
-      try {
-        uploadedImage = myStoreImage
-          ? await uploadProducerImage(myStoreImage, myStoreForm.id)
-          : null;
-        const nextImage = uploadedImage ?? myStoreForm.image;
-        updatedStore = { ...myStoreForm, image: nextImage };
-        const success = await saveProducer(updatedStore);
-        if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
-        if (!success) throw new Error("O banco recusou a alteração da loja.");
-      } catch (error) {
-        if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+      // O banco recusa (on delete restrict) se o produtor tiver produtos ou pedidos
+      const removed = await deleteProducer(producer.id);
+      if (removed) {
+        toast({ title: "Produtor excluído", description: producer.name });
+        if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+      } else {
         toast({
-          title: "Erro ao atualizar dados da loja",
-          description: error instanceof Error ? error.message : undefined,
+          title: "Não foi possível excluir o produtor",
+          description: "Produtores com produtos ou pedidos não podem ser excluídos. Exclua os produtos dele antes; se já houver pedidos, mantenha o cadastro e apenas edite os dados.",
           variant: "destructive",
         });
-        return;
       }
-
-      if (myStoreImage && previousImage) await cleanupCatalogImages([previousImage]);
-      setMyStoreForm(updatedStore);
-      setCurrentProducer(updatedStore);
-      setMyStoreImage(null);
-      toast({ title: "Informações da loja salvas com sucesso!" });
-      if (currentUser) fetchData(currentUser.id, isSuperAdmin);
     } finally {
-      setSavingStore(false);
+      setDeletingProducerId(null);
     }
   };
 
+  // --- LÓGICA DO PRODUTOR: SENHA ---
   const handleChangeMyPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const weakPassword = passwordProblem(newPassword);
@@ -748,7 +722,7 @@ const Admin = () => {
           {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioStatus} melhorEnvioFailed={melhorEnvioFailed} /></TabsContent>}
 
           {/* TAB 1: MEUS PRODUTOS */}
-          <TabsContent value="products" className="grid lg:grid-cols-2 gap-8">
+          <TabsContent value="products" className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="font-artisan">
@@ -1004,7 +978,7 @@ const Admin = () => {
           <TabsContent value="settings" className="space-y-8">
             {isSuperAdmin ? (
               /* VISÃO DO SUPER ADMIN: CRIAR NOVAS CONTAS DE PRODUTORES */
-              <div className="grid lg:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                 <Card>
                   <CardHeader>
                     <CardTitle className="font-artisan">Cadastrar Novo Produtor (Gerar Acesso)</CardTitle>
@@ -1110,93 +1084,83 @@ const Admin = () => {
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {producers.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between p-3 rounded-lg border border-border">
-                        <div>
-                          <h4 className="font-medium">{p.name}</h4>
-                          <p className="text-xs text-muted-foreground">{p.location || "Sem local"}</p>
+                      <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3">
+                        <div className="min-w-0">
+                          <h4 className="truncate font-medium">{p.name}</h4>
+                          <p className="truncate text-xs text-muted-foreground">{p.location || "Sem local"}</p>
                         </div>
-                        <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Excluir produtor ${p.name}`} onClick={() => deleteProducer(p.id).then(() => checkSession())}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex shrink-0 gap-1">
+                          <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Editar produtor ${p.name}`} onClick={() => setEditingProducer(p)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button size="icon" variant="ghost" className="h-11 w-11 text-destructive" aria-label={`Excluir produtor ${p.name}`} disabled={deletingProducerId !== null}>
+                                {deletingProducerId === p.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Excluir produtor?</AlertDialogTitle>
+                                <AlertDialogDescription className="break-words">
+                                  “{p.name}” e a foto dele serão removidos da loja. Produtores com produtos ou pedidos não podem ser excluídos.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleProducerDelete(p)}>
+                                  Excluir
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </div>
                     ))}
+                    <Sheet open={editingProducer !== null} onOpenChange={(open) => { if (!open) setEditingProducer(null); }}>
+                      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+                        <SheetHeader>
+                          <SheetTitle className="font-artisan">Editar produtor</SheetTitle>
+                          <SheetDescription>Corrija os dados públicos do produtor. O endereço da página dele não muda.</SheetDescription>
+                        </SheetHeader>
+                        {editingProducer && (
+                          <div className="pt-4">
+                            <ProducerProfileForm
+                              key={editingProducer.id}
+                              producer={editingProducer}
+                              idPrefix="edit-producer"
+                              submitLabel="Salvar alterações"
+                              onSaved={() => {
+                                setEditingProducer(null);
+                                if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+                              }}
+                            />
+                          </div>
+                        )}
+                      </SheetContent>
+                    </Sheet>
                   </CardContent>
                 </Card>
               </div>
             ) : (
               /* VISÃO DO PRODUTOR COMUM: EDITAR SUAS PRÓPRIAS INFORMAÇÕES E SENHA */
-              <div className="grid lg:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                 <Card>
                   <CardHeader>
                     <CardTitle className="font-artisan">Dados do Seu Sítio / Loja</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {myStoreForm ? (
-                      <form onSubmit={handleSaveMyStore} className="space-y-4">
-                        <div>
-                          <Label htmlFor="store-name">Nome da Propriedade / Loja</Label>
-                          <Input
-                            id="store-name"
-                            value={myStoreForm.name} 
-                            onChange={(e) => setMyStoreForm({ ...myStoreForm, name: e.target.value })} 
-                          />
-                        </div>
-
-                        <div>
-                          <Label htmlFor="store-location">Localização</Label>
-                          <Input
-                            id="store-location"
-                            value={myStoreForm.location || ""} 
-                            onChange={(e) => setMyStoreForm({ ...myStoreForm, location: e.target.value })} 
-                          />
-                        </div>
-
-                        <div>
-                          <Label htmlFor="store-bio">Sua História / Biografia</Label>
-                          <Textarea
-                            id="store-bio"
-                            value={myStoreForm.bio || ""} 
-                            onChange={(e) => setMyStoreForm({ ...myStoreForm, bio: e.target.value })} 
-                            rows={4}
-                          />
-                        </div>
-
-                        <div>
-                          <Label htmlFor="store-image">Foto do Produtor ou Propriedade</Label>
-                          <Input
-                            id="store-image"
-                            type="file" 
-                            accept="image/*" 
-                            onChange={(e) => {
-                              const file = e.target.files?.[0] ?? null;
-                              if (!file) return;
-                              try {
-                                validateImageFile(file);
-                                setMyStoreImage(file);
-                              } catch (error) {
-                                e.target.value = "";
-                                setMyStoreImage(null);
-                                toast({
-                                  title: "Imagem inválida",
-                                  description: error instanceof Error ? error.message : undefined,
-                                  variant: "destructive",
-                                });
-                              }
-                            }} 
-                          />
-                          {myStoreImage && (
-                            <p className="mt-1 text-xs text-muted-foreground">Nova foto: {myStoreImage.name}</p>
-                          )}
-                          {myStoreForm.image && (
-                            <img src={myStoreForm.image} alt="preview" className="mt-2 w-24 h-24 object-cover rounded-md" />
-                          )}
-                        </div>
-
-                        <Button type="submit" className="w-full" disabled={savingStore}>
-                          {savingStore && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-                          {savingStore ? "Salvando…" : "Salvar Dados da Loja"}
-                        </Button>
-                      </form>
+                    {currentProducer ? (
+                      <ProducerProfileForm
+                        key={currentProducer.id}
+                        producer={currentProducer}
+                        idPrefix="store"
+                        submitLabel="Salvar dados da loja"
+                        onSaved={(updated) => {
+                          setCurrentProducer(updated);
+                          if (currentUser) fetchData(currentUser.id, isSuperAdmin);
+                        }}
+                      />
                     ) : (
                       <p className="text-muted-foreground text-sm">Sua conta ainda não possui uma loja associada.</p>
                     )}
