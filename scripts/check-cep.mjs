@@ -31,12 +31,15 @@ const full = { street: "Rua Nova", neighborhood: "Centro", city: "Jardim", state
 const generic = { street: "", neighborhood: "", city: "Bonito", state: "MS" };
 // Editando endereço salvo e trocando o CEP: tudo vem do CEP novo
 assert.deepEqual(mergeCepAddress(old, full, none, {}), full);
-// CEP geral não apaga rua/bairro digitados à mão (não vieram de busca)...
-assert.deepEqual(mergeCepAddress(old, generic, none, {}), { ...old, city: "Bonito" });
+// Endereço salvo de outra cidade + CEP geral: rua/bairro antigos não ficam com a cidade nova
+assert.deepEqual(mergeCepAddress(old, generic, none, {}), { street: "", neighborhood: "", city: "Bonito", state: "MS" });
+// CEP geral da mesma cidade não apaga rua/bairro que já estavam no formulário...
+assert.deepEqual(mergeCepAddress({ ...old, city: "bonito " }, generic, none, {}), { ...old, city: "Bonito" });
 // ...mas limpa rua/bairro que a busca anterior preencheu (não mistura dois CEPs)
 assert.deepEqual(mergeCepAddress(full, generic, none, full), { street: "", neighborhood: "", city: "Bonito", state: "MS" });
-// Campo editado à mão durante a busca nunca é sobrescrito
+// Campo editado à mão durante a busca nunca é sobrescrito nem limpo
 assert.deepEqual(mergeCepAddress({ ...old, street: "Minha rua" }, full, new Set(["street"]), {}), { ...full, street: "Minha rua" });
+assert.deepEqual(mergeCepAddress({ ...old, street: "Minha rua" }, generic, new Set(["street"]), {}), { street: "Minha rua", neighborhood: "", city: "Bonito", state: "MS" });
 
 // lookupCep com fetch simulado
 const realFetch = globalThis.fetch;

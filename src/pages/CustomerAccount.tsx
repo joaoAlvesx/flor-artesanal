@@ -1,7 +1,7 @@
 import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
 import { CEP_FIELDS, cepDigits, formatCep, lookupCep, mergeCepAddress, type CepAddress, type CepField } from "@/lib/cep";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { AlertCircle, Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import Header from "@/components/Header";
@@ -79,16 +79,17 @@ export default function CustomerAccount() {
     if (request === addressRequest.current) setAddresses(next);
   };
   // Busca pelo CEP: só a última digitação vale (o cliente pode corrigir o CEP antes da resposta chegar)
-  const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "found" | "partial" | "not_found" | "error">("idle");
+  const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "found" | "not_found" | "error">("idle");
   const cepRequest = useRef(0);
   // Campos editados à mão desde a última troca de CEP (a busca não os sobrescreve)
   const manualFields = useRef(new Set<CepField>());
   // O que a última busca preencheu (para não misturar rua/bairro de dois CEPs)
   const autoValues = useRef<Partial<CepAddress>>({});
   const formRef = useRef(addressForm);
-  formRef.current = addressForm;
+  useLayoutEffect(() => { formRef.current = addressForm; }, [addressForm]);
   const cepInput = useRef<HTMLInputElement>(null);
   const streetInput = useRef<HTMLInputElement>(null);
+  const neighborhoodInput = useRef<HTMLInputElement>(null);
   const numberInput = useRef<HTMLInputElement>(null);
 
   const setAddressField = (field: keyof CustomerAddressForm, value: string) => {
@@ -118,10 +119,11 @@ export default function CustomerAccount() {
       const merged = mergeCepAddress(current, found, manualFields.current, autoValues.current);
       autoValues.current = Object.fromEntries(CEP_FIELDS.filter((f) => !manualFields.current.has(f)).map((f) => [f, found[f]]));
       setAddressForm((latest) => (latest ? { ...latest, ...merged } : latest));
-      const missingStreet = !merged.street || !merged.neighborhood;
-      setCepStatus(missingStreet ? "partial" : "found");
-      // Só move o foco se o cliente ainda estiver no CEP (não interrompe quem já foi para outro campo)
-      if (document.activeElement === cepInput.current) (missingStreet ? streetInput : numberInput).current?.focus();
+      setCepStatus("found");
+      // Só move o foco se o cliente ainda estiver no CEP: vai para o primeiro campo que falta
+      if (document.activeElement === cepInput.current) {
+        (!merged.street ? streetInput : !merged.neighborhood ? neighborhoodInput : numberInput).current?.focus();
+      }
     } catch {
       if (request === cepRequest.current) setCepStatus("error");
     }
@@ -300,8 +302,8 @@ export default function CustomerAccount() {
                       </div>
                       <p id="address-postal_code-status" role="status" className="text-xs text-muted-foreground">
                         {cepStatus === "loading" ? "Buscando endereço…"
+                          : cepStatus === "found" && (!addressForm.street || !addressForm.neighborhood) ? "Cidade preenchida pelo CEP. Informe rua, bairro e número."
                           : cepStatus === "found" ? "Endereço preenchido pelo CEP. Confira e informe o número."
-                          : cepStatus === "partial" ? "Cidade preenchida pelo CEP. Informe rua, bairro e número."
                           : cepStatus === "not_found" ? "CEP não encontrado. Confira os números ou preencha o endereço."
                           : cepStatus === "error" ? "Não foi possível buscar o CEP agora. Preencha o endereço."
                           : "Digite o CEP para preencher o endereço."}
@@ -318,7 +320,7 @@ export default function CustomerAccount() {
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-2"><Label htmlFor="address-complement">Complemento</Label><Input id="address-complement" autoComplete="address-line2" value={addressForm.complement ?? ""} onChange={(event) => setAddressForm({ ...addressForm, complement: event.target.value })} /></div>
-                      <div className="space-y-2"><Label htmlFor="address-neighborhood">Bairro *</Label><Input id="address-neighborhood" value={addressForm.neighborhood} onChange={(event) => setAddressField("neighborhood", event.target.value)} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-neighborhood">Bairro *</Label><Input id="address-neighborhood" ref={neighborhoodInput} value={addressForm.neighborhood} onChange={(event) => setAddressField("neighborhood", event.target.value)} required /></div>
                       <div className="space-y-2"><Label htmlFor="address-city">Cidade *</Label><Input id="address-city" autoComplete="address-level2" value={addressForm.city} onChange={(event) => setAddressField("city", event.target.value)} required /></div>
                       <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-10 md:text-sm" value={addressForm.state} onChange={(event) => setAddressField("state", event.target.value)} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
                     </div>

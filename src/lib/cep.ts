@@ -31,8 +31,9 @@ export function parseViaCep(body: unknown): CepAddress | null {
 /**
  * Aplica o resultado de um CEP novo ao endereço do formulário.
  * - manual: campos que o cliente editou à mão depois de mudar o CEP (nunca são sobrescritos)
- * - previousAuto: valores que a busca anterior preencheu; se o novo CEP não traz rua/bairro,
- *   esses valores automáticos são limpos (não misturam endereço de dois CEPs), mas o que o cliente digitou fica.
+ * - previousAuto: valores que a busca anterior preencheu.
+ * Se o novo CEP não traz rua/bairro, limpa o valor atual quando ele veio de uma busca anterior
+ * ou quando a cidade mudou (rua/bairro de outra cidade, ex.: endereço salvo reaberto); na mesma cidade, mantém.
  */
 export function mergeCepAddress(
   current: CepAddress,
@@ -40,11 +41,13 @@ export function mergeCepAddress(
   manual: ReadonlySet<CepField>,
   previousAuto: Partial<CepAddress>,
 ): CepAddress {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const cityChanged = !same(current.city, found.city) || !same(current.state, found.state);
   const next = { ...current };
   for (const field of CEP_FIELDS) {
     if (manual.has(field)) continue;
     if (found[field]) next[field] = found[field];
-    else if (current[field] && current[field] === previousAuto[field]) next[field] = "";
+    else if (current[field] && (cityChanged || current[field] === previousAuto[field])) next[field] = "";
   }
   return next;
 }
