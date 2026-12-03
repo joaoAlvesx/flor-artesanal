@@ -35,6 +35,11 @@ assert.deepEqual(mergeCepAddress(old, full, none, {}), full);
 assert.deepEqual(mergeCepAddress(old, generic, none, {}), { street: "", neighborhood: "", city: "Bonito", state: "MS" });
 // CEP geral da mesma cidade não apaga rua/bairro que já estavam no formulário...
 assert.deepEqual(mergeCepAddress({ ...old, city: "bonito " }, generic, none, {}), { ...old, city: "Bonito" });
+// ...nem quando só muda o acento
+assert.deepEqual(
+  mergeCepAddress({ ...old, city: "Sao Paulo", state: "SP" }, { ...generic, city: "São Paulo", state: "SP" }, none, {}),
+  { ...old, city: "São Paulo", state: "SP" },
+);
 // ...mas limpa rua/bairro que a busca anterior preencheu (não mistura dois CEPs)
 assert.deepEqual(mergeCepAddress(full, generic, none, full), { street: "", neighborhood: "", city: "Bonito", state: "MS" });
 // Campo editado à mão durante a busca nunca é sobrescrito nem limpo

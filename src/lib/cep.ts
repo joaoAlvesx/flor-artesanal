@@ -41,7 +41,9 @@ export function mergeCepAddress(
   manual: ReadonlySet<CepField>,
   previousAuto: Partial<CepAddress>,
 ): CepAddress {
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // "Sao Paulo" salvo sem acento e "São Paulo" do ViaCEP são a mesma cidade
+  const plain = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+  const same = (a: string, b: string) => plain(a) === plain(b);
   const cityChanged = !same(current.city, found.city) || !same(current.state, found.state);
   const next = { ...current };
   for (const field of CEP_FIELDS) {
