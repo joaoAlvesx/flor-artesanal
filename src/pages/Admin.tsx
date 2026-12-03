@@ -118,6 +118,7 @@ const Admin = () => {
   const [fulfillmentForm, setFulfillmentForm] = useState<FulfillmentProfile | null>(null);
   const [melhorEnvioStatus, setMelhorEnvioStatus] = useState<MelhorEnvioConnectionStatus | null>(null);
   const [melhorEnvioLoading, setMelhorEnvioLoading] = useState(false);
+  const [melhorEnvioFailed, setMelhorEnvioFailed] = useState(false);
   
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
 
@@ -174,7 +175,9 @@ const Admin = () => {
     setMelhorEnvioLoading(true);
     try {
       setMelhorEnvioStatus(await loadMelhorEnvioStatus());
+      setMelhorEnvioFailed(false);
     } catch (error) {
+      setMelhorEnvioFailed(true);
       toast({
         title: "Integração do Melhor Envio indisponível",
         description: error instanceof Error ? error.message : undefined,
@@ -741,7 +744,7 @@ const Admin = () => {
             )}
             {isSuperAdmin && <TabsTrigger value="attention">Requer atenção</TabsTrigger>}
           </TabsList>
-          {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioAttention(melhorEnvioStatus)} /></TabsContent>}
+          {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioStatus} melhorEnvioFailed={melhorEnvioFailed} /></TabsContent>}
 
           {/* TAB 1: MEUS PRODUTOS */}
           <TabsContent value="products" className="grid lg:grid-cols-2 gap-8">

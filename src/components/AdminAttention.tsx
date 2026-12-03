@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loadAttention } from "@/lib/attention";
 import { formatCents } from "@/lib/customer";
-import type { MelhorEnvioAttention } from "@/lib/melhorEnvioAttention";
+import { melhorEnvioAttention } from "@/lib/melhorEnvioAttention";
+import type { MelhorEnvioConnectionStatus } from "@/lib/melhorEnvio";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-export default function AdminAttention({ melhorEnvio }: { melhorEnvio: MelhorEnvioAttention | null }) {
+export default function AdminAttention({ melhorEnvio, melhorEnvioFailed }: { melhorEnvio: MelhorEnvioConnectionStatus | null; melhorEnvioFailed: boolean }) {
+  const shipping = melhorEnvioAttention(melhorEnvio);
   const [data, setData] = useState<Awaited<ReturnType<typeof loadAttention>> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -40,13 +42,16 @@ export default function AdminAttention({ melhorEnvio }: { melhorEnvio: MelhorEnv
       <Card>
         <CardHeader><CardTitle className="font-artisan">Integração de frete</CardTitle></CardHeader>
         <CardContent>
-          {melhorEnvio ? (
+          {shipping ? (
             <div className="space-y-1">
-              <Badge variant={melhorEnvio.severity === "error" ? "destructive" : "secondary"}>{melhorEnvio.severity === "error" ? "Frete parado" : "Atenção"}</Badge>
-              <p className="font-medium">{melhorEnvio.title}</p>
-              <p>{melhorEnvio.description}</p>
+              <Badge variant={shipping.severity === "error" ? "destructive" : "secondary"}>{shipping.severity === "error" ? "Frete parado" : "Atenção"}</Badge>
+              <p className="font-medium">{shipping.title}</p>
+              <p>{shipping.description}</p>
             </div>
-          ) : <p>Melhor Envio autorizado e renovando sozinho.</p>}
+          ) : melhorEnvioFailed ? <p>Não foi possível consultar o Melhor Envio. Confira em Integrações.</p>
+            : !melhorEnvio ? <p role="status">Consultando o Melhor Envio…</p>
+            : melhorEnvio.mock ? <p>Melhor Envio em modo simulado (ambiente local).</p>
+            : melhorEnvio.connection && <p>Autorização válida até {dateFormat.format(new Date(melhorEnvio.connection.refresh_expires_at))}.</p>}
         </CardContent>
       </Card>
       <Card>

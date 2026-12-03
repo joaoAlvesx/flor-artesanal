@@ -10,6 +10,7 @@
 -- Sem os dois segredos a tarefa não faz nada (só registra um aviso).
 
 create extension if not exists pg_net with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 create or replace function public.request_melhor_envio_token_renewal()
 returns bigint
@@ -20,6 +21,7 @@ as $$
 declare
   target_url text;
   cron_secret text;
+  request_timestamp text := floor(extract(epoch from now()))::bigint::text;
 begin
   select decrypted_secret into target_url from vault.decrypted_secrets where name = 'melhor_envio_cron_url';
   select decrypted_secret into cron_secret from vault.decrypted_secrets where name = 'melhor_envio_cron_secret';
@@ -28,10 +30,15 @@ begin
     return null;
   end if;
 
-  -- A função só renova quando faltam 7 dias ou menos para o access token vencer
+  -- A fila do pg_net é legível por outros papéis: vai só uma assinatura de 5 minutos, nunca o segredo.
+  -- A função só renova quando faltam 7 dias ou menos para algum token vencer.
   return net.http_post(
     url := target_url,
-    headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', cron_secret),
+    headers := jsonb_build_object(
+      'content-type', 'application/json',
+      'x-cron-timestamp', request_timestamp,
+      'x-cron-signature', encode(extensions.hmac(request_timestamp || ':scheduled-refresh', cron_secret, 'sha256'), 'hex')
+    ),
     body := jsonb_build_object('action', 'scheduled-refresh'),
     timeout_milliseconds := 30000
   );
