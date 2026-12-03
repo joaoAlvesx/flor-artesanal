@@ -28,8 +28,9 @@ const Header = () => {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:h-16 lg:px-8">
-        <Link to="/" className="group flex shrink-0 items-center gap-2">
+      <div className="relative mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:h-16 lg:px-8">
+        {/* No celular a marca fica centralizada; o botão de tema fica à direita */}
+        <Link to="/" className="group absolute left-1/2 flex shrink-0 -translate-x-1/2 items-center gap-2 md:static md:translate-x-0">
           <img
             src={logoHeader}
             alt="Emblema Gostodumatu"
