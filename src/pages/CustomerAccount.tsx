@@ -1,11 +1,14 @@
 import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useEffect, useState, type FormEvent } from "react";
-import { Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
+import { AlertCircle, Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import CustomerAccountNavigation from "@/components/CustomerAccountNavigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -49,6 +52,11 @@ export default function CustomerAccount() {
   const [email, setEmail] = useState("");
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [addressForm, setAddressForm] = useState<CustomerAddressForm | null>(null);
+  const [addressToRemove, setAddressToRemove] = useState<CustomerAddress | null>(null);
+  // Falha no carregamento não pode liberar formulários vazios: o cliente redigitaria dados já salvos
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { hash } = useLocation();
 
   const refresh = async () => {
     const [profile, nextAddresses] = await Promise.all([
@@ -62,15 +70,30 @@ export default function CustomerAccount() {
     setAddresses(nextAddresses);
   };
 
+  // Ações em endereços recarregam só a lista, para não sobrescrever edições não salvas em "Dados pessoais"
+  const addressRequest = useRef(0);
+  const refreshAddresses = async () => {
+    const request = ++addressRequest.current;
+    const next = await loadCustomerAddresses();
+    if (request === addressRequest.current) setAddresses(next);
+  };
+  // Uma ação de endereço por vez (remover/tornar principal), para não intercalar gravações
+  const [addressBusy, setAddressBusy] = useState(false);
+
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadFailed(false);
     void refresh()
-      .catch((error) => {
-        if (active) toast({ title: "Não foi possível carregar sua conta", description: error.message, variant: "destructive" });
-      })
+      .catch(() => { if (active) setLoadFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [toast]);
+  }, [attempt]);
+
+  // Link "Minha conta → Privacidade e dados" (Política de Privacidade) rola até a seção depois de carregar
+  useEffect(() => {
+    if (!loading && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [loading, hash]);
 
   const handleProfileSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -97,7 +120,7 @@ export default function CustomerAccount() {
     setSavingAddress(true);
     try {
       await saveCustomerAddress({ ...addressForm, postal_code: postalCode, state });
-      await refresh();
+      await refreshAddresses();
       setAddressForm(null);
       toast({ title: "Endereço salvo" });
     } catch (error) {
@@ -123,17 +146,22 @@ export default function CustomerAccount() {
   });
 
   const removeAddress = async (address: CustomerAddress) => {
-    if (!window.confirm(`Remover o endereço “${address.label}”?`)) return;
+    if (addressBusy) return;
+    setAddressBusy(true);
     try {
       await deleteCustomerAddress(address);
-      await refresh();
+      await refreshAddresses();
       toast({ title: "Endereço removido" });
     } catch (error) {
       toast({ title: "Não foi possível remover", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setAddressBusy(false);
     }
   };
 
   const makeDefault = async (address: CustomerAddress) => {
+    if (addressBusy) return;
+    setAddressBusy(true);
     try {
       await saveCustomerAddress({
         id: address.id,
@@ -149,10 +177,12 @@ export default function CustomerAccount() {
         state: address.state,
         is_default: true,
       });
-      await refresh();
+      await refreshAddresses();
       toast({ title: "Endereço principal atualizado" });
     } catch (error) {
       toast({ title: "Não foi possível alterar", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setAddressBusy(false);
     }
   };
 
@@ -162,7 +192,16 @@ export default function CustomerAccount() {
       <main className="container mx-auto max-w-6xl px-4 py-6 md:py-10">
         <CustomerAccountNavigation active="account" />
         {loading ? (
-          <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+          <div role="status" aria-label="Carregando sua conta" className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+        ) : loadFailed ? (
+          <Alert variant="destructive" className="max-w-2xl">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Não foi possível carregar sua conta</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>Não conseguimos consultar seus dados agora. Verifique sua conexão e tente de novo.</p>
+              <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
+            </AlertDescription>
+          </Alert>
         ) : (
           <div className="grid gap-4 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
             <Card>
@@ -210,7 +249,7 @@ export default function CustomerAccount() {
                       <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-10 md:text-sm" value={addressForm.state} onChange={event => setAddressForm({ ...addressForm, state: event.target.value })} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
                     </div>
                     <div className="flex items-center gap-2"><Checkbox id="address-default" className="h-5 w-5" checked={addressForm.is_default} onCheckedChange={(checked) => setAddressForm({ ...addressForm, is_default: checked === true })} /><Label htmlFor="address-default" className="font-normal">Usar como endereço principal</Label></div>
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress || addressBusy}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
                   </form>
                 )}
 
@@ -227,9 +266,9 @@ export default function CustomerAccount() {
                         <p className="text-sm text-muted-foreground">{address.neighborhood}, {address.city}/{address.state} — CEP {address.postal_code}</p>
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">
-                        {!address.is_default && <Button size="icon" variant="ghost" onClick={() => makeDefault(address)} title="Tornar principal" aria-label={`Tornar ${address.label} o endereço principal`}><Star /></Button>}
-                        <Button size="icon" variant="ghost" onClick={() => editAddress(address)} title="Editar" aria-label={`Editar ${address.label}`}><Pencil /></Button>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeAddress(address)} title="Remover" aria-label={`Remover ${address.label}`}><Trash2 /></Button>
+                        {!address.is_default && <Button size="icon" variant="ghost" disabled={addressBusy || savingAddress} onClick={() => makeDefault(address)} title="Tornar principal" aria-label={`Tornar ${address.label} o endereço principal`}><Star /></Button>}
+                        <Button size="icon" variant="ghost" disabled={addressBusy || savingAddress} onClick={() => editAddress(address)} title="Editar" aria-label={`Editar ${address.label}`}><Pencil /></Button>
+                        <Button size="icon" variant="ghost" className="text-destructive" disabled={addressBusy || savingAddress} onClick={() => setAddressToRemove(address)} title="Remover" aria-label={`Remover ${address.label}`}><Trash2 /></Button>
                       </div>
                     </div>
                   ))
@@ -240,6 +279,25 @@ export default function CustomerAccount() {
           </div>
         )}
       </main>
+      <AlertDialog open={addressToRemove !== null} onOpenChange={(open) => !open && setAddressToRemove(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover o endereço “{addressToRemove?.label}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {addressToRemove && `${addressToRemove.street}, ${addressToRemove.number} — ${addressToRemove.city}/${addressToRemove.state}`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (addressToRemove) void removeAddress(addressToRemove); }}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Footer />
     </div>
   );

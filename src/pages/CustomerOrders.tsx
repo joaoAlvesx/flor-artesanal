@@ -1,14 +1,14 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, LoaderCircle, PackageOpen } from "lucide-react";
+import { AlertCircle, ChevronRight, LoaderCircle, PackageOpen } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CustomerAccountNavigation from "@/components/CustomerAccountNavigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
 import {
   formatCents,
   formatDateTime,
@@ -20,20 +20,22 @@ import {
 
 export default function CustomerOrders() {
   useDocumentTitle("Meus pedidos");
-  const { toast } = useToast();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  // Falha de rede não pode virar "você não possui pedidos": quem acabou de pagar acharia que a compra sumiu
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setFailed(false);
     void loadCustomerOrders()
       .then((data) => { if (active) setOrders(data); })
-      .catch((error) => {
-        if (active) toast({ title: "Não foi possível carregar seus pedidos", description: error.message, variant: "destructive" });
-      })
+      .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [toast]);
+  }, [attempt]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -47,7 +49,16 @@ export default function CustomerOrders() {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+            <div role="status" aria-label="Carregando pedidos" className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+          ) : failed ? (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Não foi possível carregar seus pedidos</AlertTitle>
+              <AlertDescription className="space-y-3">
+                <p>Não conseguimos consultar seus pedidos agora. Verifique sua conexão e tente de novo.</p>
+                <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
+              </AlertDescription>
+            </Alert>
           ) : orders.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center px-6 py-16 text-center">

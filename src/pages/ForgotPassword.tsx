@@ -1,5 +1,4 @@
 import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
-import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authCallbackUrl } from "@/lib/auth";
+import { friendlyAuthError } from "@/lib/authErrors";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function ForgotPassword() {
@@ -33,7 +33,7 @@ export default function ForgotPassword() {
       if (error) throw error;
       setSent(true);
     } catch (error) {
-      setErrorMessage(isCaptchaError(error) ? CAPTCHA_ERROR : error instanceof Error ? error.message : "Não foi possível enviar o link.");
+      setErrorMessage(friendlyAuthError(error, "Não foi possível enviar o link. Tente novamente."));
     } finally {
       widget.current?.reset();
       setSubmitting(false);

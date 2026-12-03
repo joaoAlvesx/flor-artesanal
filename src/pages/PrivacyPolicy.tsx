@@ -59,7 +59,17 @@ export default function PrivacyPolicy() {
       </section>
       <section>
         <h2>Por quanto tempo guardamos os dados</h2>
-        <table className="w-full border-collapse text-left text-sm [&_td]:border-b [&_td]:py-2 [&_td]:pr-2 [&_td]:align-top [&_th]:border-b [&_th]:py-2">
+        {/* Celular: um bloco por dado (três colunas ficavam estreitas demais em 360px); telas maiores: tabela */}
+        <ul className="!list-none !space-y-0 divide-y !pl-0 text-sm sm:hidden">
+          {retentionPeriods.map(([data, period, reason]) => (
+            <li key={data} className="py-3">
+              <p className="font-medium text-foreground">{data}</p>
+              <p><span className="font-medium">Prazo:</span> {period}</p>
+              <p><span className="font-medium">Motivo:</span> {reason}</p>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full border-collapse sm:table text-left text-sm [&_td]:border-b [&_td]:py-2 [&_td]:pr-2 [&_td]:align-top [&_th]:border-b [&_th]:py-2">
           <caption className="sr-only">Prazos de retenção por tipo de dado</caption>
           <thead><tr><th scope="col">Dado</th><th scope="col">Prazo</th><th scope="col">Motivo</th></tr></thead>
           <tbody>{retentionPeriods.map(([data, period, reason]) => (
@@ -77,7 +87,7 @@ export default function PrivacyPolicy() {
       </section>
       <section>
         <h2>Seus direitos</h2>
-        <p>Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, conforme o art. 18 da LGPD. Também pode solicitar portabilidade, saber com quem compartilhamos os dados e revogar um consentimento. Para fazer um pedido, escreva para {privacyEmail}. Respondemos em até 15 dias. Você também pode baixar seus dados ou excluir sua conta em <Link to="/minha-conta">Minha conta → Privacidade e dados</Link>.</p>
+        <p>Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, conforme o art. 18 da LGPD. Também pode solicitar portabilidade, saber com quem compartilhamos os dados e revogar um consentimento. Para fazer um pedido, escreva para {privacyEmail}. Respondemos em até 15 dias. Você também pode baixar seus dados ou excluir sua conta em <Link to="/minha-conta#privacidade">Minha conta → Privacidade e dados</Link>.</p>
       </section>
       <section>
         <h2>Encarregado e canal de privacidade</h2>

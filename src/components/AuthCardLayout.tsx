@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import logo from "@/assets/logo.svg";
+import Logo from "@/components/Logo";
 
 type AuthCardLayoutProps = {
   title: string;
@@ -23,7 +23,7 @@ export default function AuthCardLayout({ title, description, children }: AuthCar
         </div>
         <div className="px-5 pb-10 pt-4 md:rounded-xl md:border md:border-border md:bg-card md:p-8 md:shadow-warm">
           <div className="mb-6 text-center">
-            <img src={logo} alt="Gostodumatu" className="mx-auto mb-4 h-16 w-auto" />
+            <Logo className="mx-auto mb-4 h-16 w-auto" />
             <h1 className="font-artisan text-3xl font-bold text-foreground">{title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           </div>

@@ -51,7 +51,7 @@ export default function CustomerAccountNavigation({ active }: { active: "account
             to={to}
             aria-current={active === key ? "page" : undefined}
             className={cn(
-              "flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors",
+              "flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors",
               active === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >

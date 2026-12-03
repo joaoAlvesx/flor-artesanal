@@ -12,8 +12,14 @@ export function loadTurnstile(): Promise<TurnstileApi> {
       script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       script.async = true;
       script.defer = true;
-      script.onload = () => window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile indisponível"));
-      script.onerror = () => reject(new Error("Turnstile indisponível"));
+      // Em falha, descarta script e promessa para que "Tentar novamente" baixe de novo
+      const fail = () => {
+        script.remove();
+        scriptReady = undefined;
+        reject(new Error("Turnstile indisponível"));
+      };
+      script.onload = () => window.turnstile ? resolve(window.turnstile) : fail();
+      script.onerror = fail;
       document.head.appendChild(script);
     });
   }

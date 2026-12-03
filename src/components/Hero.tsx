@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Heart } from "lucide-react";
 import heroImage from "@/assets/hero-pantanal.jpg";
 
-const features = ["100% Artesanal", "Materiais Naturais", "Direto do Produtor"];
+const features = ["100% Artesanal", "Ingredientes Naturais", "Direto do Produtor"];
 
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 

@@ -8,10 +8,10 @@ const Footer = () => {
 
   return (
     <footer className="bg-muted border-t border-border">
-      <div className="container mx-auto px-4 py-12 sm:py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div className="container mx-auto px-4 py-10 sm:py-16">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
           {/* Brand */}
-          <div className="space-y-4">
+          <div className="col-span-2 space-y-4 lg:col-span-1">
             <h3 className="text-2xl font-artisan font-bold text-foreground">
               {LEGAL.marca}
             </h3>
@@ -58,19 +58,19 @@ const Footer = () => {
           </div>
 
           {/* Contact */}
-          <div id="contato" className="space-y-4">
+          <div id="contato" className="col-span-2 space-y-4 lg:col-span-1">
             <h4 className="font-semibold text-foreground">Contato</h4>
             <div className="space-y-3">
               <div className="flex items-center space-x-3 text-muted-foreground">
-                <MapPin className="h-4 w-4 text-primary" />
+                <MapPin className="h-4 w-4 shrink-0 text-primary-text" />
                 <span className="text-sm">{LEGAL.localidade}</span>
               </div>
               <div className="flex items-center space-x-3 text-muted-foreground">
-                <Phone className="h-4 w-4 text-primary" />
+                <Phone className="h-4 w-4 shrink-0 text-primary-text" />
                 <span className="text-sm">{LEGAL.telefone}</span>
               </div>
               <div className="flex items-center space-x-3 text-muted-foreground">
-                <Mail className="h-4 w-4 text-primary" />
+                <Mail className="h-4 w-4 shrink-0 text-primary-text" />
                 <span className="text-sm">{LEGAL.emailContato}</span>
               </div>
             </div>

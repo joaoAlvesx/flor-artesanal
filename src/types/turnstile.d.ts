@@ -2,7 +2,7 @@ interface TurnstileApi {
   render(container: HTMLElement, options: {
     sitekey: string;
     language: "pt-BR";
-    theme: "light";
+    theme: "light" | "dark" | "auto";
     size: "flexible";
     callback: (token: string) => void;
     "expired-callback": () => void;

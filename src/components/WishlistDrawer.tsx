@@ -1,10 +1,12 @@
-// src/components/WishlistDrawer.tsx
+import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { useWishlist } from "@/context/useWishlist";
 import { useCart } from "@/context/useCart";
-import { formatPrice } from "@/lib/products";
+import { fetchCatalogProducts, formatPrice } from "@/lib/products";
+import { isPurchasable } from "@/lib/productAvailability";
 import { useToast } from "@/hooks/use-toast";
 import type { Product as WishlistProduct } from "@/context/useWishlist";
 import type { CatalogProduct } from "@/lib/products";
@@ -13,60 +15,87 @@ const WishlistDrawer = () => {
   const { wishlist, isOpen, closeWishlist, removeItem } = useWishlist();
   const { addItem, openCart } = useCart();
   const { toast } = useToast();
+  // Disponibilidade atual vinda do catálogo (a cópia salva no favorito pode estar velha nos dois sentidos).
+  // "failed": consulta falhou, volta ao comportamento antigo (permite adicionar; o carrinho revalida ao abrir).
+  const [live, setLive] = useState<Map<string, CatalogProduct> | "loading" | "failed">("loading");
+  const ids = wishlist.map((p) => p.id).join(",");
 
-  const handleAddToCart = (product: WishlistProduct) => {
-    const catalogProduct: CatalogProduct = {
+  useEffect(() => {
+    if (!isOpen || !ids) return;
+    let active = true;
+    setLive("loading");
+    fetchCatalogProducts(undefined, ids.split(","))
+      .then((products) => { if (active) setLive(new Map(products.map((p) => [p.id, p]))); })
+      .catch(() => { if (active) setLive("failed"); });
+    return () => { active = false; };
+  }, [isOpen, ids]);
+
+  const toCatalogProduct = (product: WishlistProduct): CatalogProduct => ({
       ...product,
       image: Array.isArray(product.image) ? product.image : product.image ? [product.image] : [],
       category: product.category ?? "",
       description: product.description ?? "",
       inStock: product.inStock ?? false,
       checkoutStatus: product.checkoutStatus ?? "draft",
-    };
-    addItem(catalogProduct);
-    toast({ title: "Adicionado ao carrinho!", description: product.name });
+  });
+
+  const current = (product: WishlistProduct) => (live instanceof Map ? live.get(product.id) : undefined);
+  const availability = (product: WishlistProduct): "loading" | "available" | "unavailable" => {
+    if (live === "loading") return "loading";
+    if (live === "failed") return "available";
+    const fresh = current(product);
+    return fresh && isPurchasable(fresh) ? "available" : "unavailable";
+  };
+
+  const handleAddToCart = (product: WishlistProduct) => {
+    addItem(current(product) ?? toCatalogProduct(product));
+    toast({ title: "Adicionado ao carrinho", description: product.name });
+    // Troca de gaveta em vez de empilhar duas
+    closeWishlist();
     openCart();
   };
 
   return (
     <Sheet open={isOpen} onOpenChange={(o) => !o && closeWishlist()}>
-      <SheetContent className="flex flex-col w-full sm:max-w-md">
+      <SheetContent className="flex w-full flex-col sm:max-w-md">
         <SheetHeader>
-          <SheetTitle className="font-artisan text-2xl">Sua Lista de Desejos</SheetTitle>
+          <SheetTitle className="font-artisan text-2xl">Seus favoritos</SheetTitle>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto py-6 space-y-4">
+        <div className="flex-1 space-y-4 overflow-y-auto py-6">
           {wishlist.length === 0 ? (
-            <p className="text-muted-foreground text-center py-12">
-              Sua lista de desejos está vazia.
-            </p>
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <Heart className="h-10 w-10 text-muted-foreground" />
+              <p className="text-muted-foreground">Você ainda não favoritou nenhum produto.</p>
+              <Button asChild variant="outline" onClick={closeWishlist}>
+                <Link to="/produtos">Ver produtos</Link>
+              </Button>
+            </div>
           ) : (
             wishlist.map((product) => (
-              <div key={product.id} className="flex gap-3 pb-4 border-b border-border items-center">
+              <div key={product.id} className="flex items-center gap-3 border-b border-border pb-4">
                 <img
-                  src={Array.isArray(product.image) ? product.image[0] : product.image}
+                  src={(Array.isArray(product.image) ? product.image[0] : product.image) || "/placeholder.svg"}
                   alt={product.name}
-                  className="w-20 h-20 object-cover rounded-md"
+                  className="h-20 w-20 rounded-md bg-muted object-cover"
                 />
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-medium text-sm truncate">{product.name}</h4>
-                  <p className="text-primary-text font-semibold">{formatPrice(product.price)}</p>
-                  
-                  <div className="flex items-center gap-2 mt-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-xs flex items-center gap-1"
-                      onClick={() => handleAddToCart(product)}
-                    >
-                      <ShoppingCart className="h-3.5 w-3.5" />
-                      Adicionar ao Carrinho
-                    </Button>
-                    
+                <div className="min-w-0 flex-1">
+                  <h4 className="truncate text-sm font-medium">{product.name}</h4>
+                  <p className="font-semibold text-primary-text">{formatPrice(product.price)}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                                        {availability(product) !== "unavailable" ? (
+                      <Button size="sm" variant="outline" className="h-10" disabled={availability(product) === "loading"} onClick={() => handleAddToCart(product)}>
+                        <ShoppingCart className="h-4 w-4" />
+                        {availability(product) === "loading" ? "Verificando…" : "Adicionar ao carrinho"}
+                      </Button>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Indisponível no momento</span>
+                    )}
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8 ml-auto text-destructive"
+                      className="ml-auto text-destructive"
+                      aria-label={`Remover ${product.name} dos favoritos`}
                       onClick={() => removeItem(product.id)}
                     >
                       <Trash2 className="h-4 w-4" />

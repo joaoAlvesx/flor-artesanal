@@ -58,7 +58,7 @@ const About = () => {
 
           {/* Values Grid */}
           <div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               {values.map((value, index) => (
                 <Card
                   key={index}
@@ -66,7 +66,7 @@ const About = () => {
                 >
                   <CardContent className="p-6 text-center">
                     <div className="inline-flex items-center justify-center w-12 h-12 bg-primary/10 rounded-lg mb-4">
-                      <value.icon className="h-6 w-6 text-primary" />
+                      <value.icon className="h-6 w-6 text-primary-text" />
                     </div>
                     <h3 className="font-semibold text-foreground mb-2">
                       {value.title}
@@ -80,7 +80,7 @@ const About = () => {
             </div>
 
             {/* Stats */}
-            <div className="mt-10 sm:mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 text-center">
+            <div className="mt-10 sm:mt-12 grid grid-cols-3 gap-2 sm:gap-6 text-center">
               <div>
                 <div className="text-3xl font-bold text-primary-text font-artisan">100%</div>
                 <div className="text-sm text-muted-foreground">Artesanal</div>

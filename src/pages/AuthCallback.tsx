@@ -6,14 +6,8 @@ import AuthCardLayout from "@/components/AuthCardLayout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { safeRedirectPath } from "@/lib/auth";
+import { callbackErrorMessage } from "@/lib/authErrors";
 import { supabase } from "@/integrations/supabase/client";
-
-function authErrorMessage(code?: string | null, description = "") {
-  if (code === "otp_expired" || /expired|already (?:been )?used/i.test(description)) return "Este link expirou ou já foi usado. Solicite um novo link.";
-  if (code === "access_denied") return "O acesso não foi autorizado.";
-  if (code === "invalid_request") return "O pedido de autenticação é inválido. Inicie o acesso novamente.";
-  return "Não foi possível confirmar seu acesso. Tente entrar novamente.";
-}
 
 export default function AuthCallback() {
   useDocumentTitle("Confirmar acesso");
@@ -29,7 +23,7 @@ export default function AuthCallback() {
       const code = param("error_code") ?? param("error");
       const description = param("error_description");
       if (description !== null || code !== null) {
-        setErrorMessage(authErrorMessage(code, description ?? ""));
+        setErrorMessage(callbackErrorMessage(code, description ?? ""));
         return;
       }
 
@@ -37,7 +31,7 @@ export default function AuthCallback() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (!active) return;
       if (sessionError) {
-        setErrorMessage(authErrorMessage(sessionError.code, sessionError.message));
+        setErrorMessage(callbackErrorMessage(sessionError.code, sessionError.message));
         return;
       }
 
@@ -50,7 +44,7 @@ export default function AuthCallback() {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (!active) return;
         if (error) {
-          setErrorMessage(authErrorMessage(error.code, error.message));
+          setErrorMessage(callbackErrorMessage(error.code, error.message));
           return;
         }
       }
@@ -63,15 +57,22 @@ export default function AuthCallback() {
   }, [navigate, searchParams]);
 
   return (
-    <AuthCardLayout title="Autenticando" description="Estamos concluindo o acesso à sua conta.">
+    <AuthCardLayout
+      title={errorMessage ? "Não foi possível entrar" : "Autenticando"}
+      description={errorMessage ? "O link usado não pôde ser confirmado." : "Estamos concluindo o acesso à sua conta."}
+    >
       {errorMessage ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{errorMessage}</AlertDescription></Alert>
-          <Button className="w-full" onClick={() => navigate("/entrar", { replace: true })}>Voltar para o login</Button>
+          {/* Link de recuperação de senha vencido: o caminho útil é pedir outro */}
+          {searchParams.get("next") === "/atualizar-senha" && (
+            <Button size="lg" className="w-full" onClick={() => navigate("/recuperar-senha", { replace: true })}>Solicitar novo link</Button>
+          )}
+          <Button size="lg" variant={searchParams.get("next") === "/atualizar-senha" ? "outline" : "default"} className="w-full" onClick={() => navigate("/entrar", { replace: true })}>Voltar para o login</Button>
         </div>
       ) : (
         <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
-          <LoaderCircle className="h-6 w-6 animate-spin text-primary-text" /> Aguarde um instante…
+          <LoaderCircle className="h-6 w-6 animate-spin text-primary-text" /> <span role="status">Aguarde um instante…</span>
         </div>
       )}
     </AuthCardLayout>

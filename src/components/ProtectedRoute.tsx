@@ -9,8 +9,8 @@ type ConsentState = "checking" | "accepted" | "required";
 
 function Loading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-label="Carregando sessão" />
+    <div role="status" aria-label="Carregando sessão" className="flex min-h-screen items-center justify-center bg-background">
+      <LoaderCircle className="h-8 w-8 animate-spin text-primary-text" />
     </div>
   );
 }
@@ -40,7 +40,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   if (loading) return <Loading />;
 
   if (!user) {
-    const redirect = `${location.pathname}${location.search}`;
+    const redirect = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to={`/entrar?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 
