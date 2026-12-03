@@ -31,6 +31,10 @@ export default function PrivacyPolicy() {
         </ul>
       </section>
       <section>
+        <h2>Avaliações de produtos</h2>
+        <p>Ao avaliar um produto entregue, você publica a nota, o comentário e as fotos que escolher enviar. A vitrine exibe seu primeiro nome e a inicial do último sobrenome, como “Maria S.”. Você pode editar ou apagar sua avaliação no detalhe do pedido, em Minha conta.</p>
+      </section>
+      <section>
         <h2>Para que usamos os dados</h2>
         <p>Usamos as seguintes bases legais do art. 7º da Lei Geral de Proteção de Dados (LGPD).</p>
         <ul>

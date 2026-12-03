@@ -1,3 +1,4 @@
+import ProductReviews from "@/components/ProductReviews";
 import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
 import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { passwordProblem } from "@/lib/password";
@@ -721,7 +722,7 @@ const Admin = () => {
           );
         })()}
         <Tabs defaultValue="products" className="space-y-8">
-          <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "max-w-2xl grid-cols-3"}`}>
+          <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : "max-w-2xl grid-cols-3"}`}>
             <TabsTrigger value="products" className="flex items-center gap-2">
               <Package className="h-4 w-4" /> Seus Produtos
             </TabsTrigger>
@@ -737,8 +738,10 @@ const Admin = () => {
                 <PlugZap className="h-4 w-4" /> Integrações
               </TabsTrigger>
             )}
+            {isSuperAdmin && <TabsTrigger className="min-h-11" value="reviews">Avaliações</TabsTrigger>}
             {isSuperAdmin && <TabsTrigger value="attention">Requer atenção</TabsTrigger>}
           </TabsList>
+          {isSuperAdmin && <TabsContent value="reviews"><ProductReviews moderate /></TabsContent>}
           {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioStatus} melhorEnvioFailed={melhorEnvioFailed} /></TabsContent>}
 
           {/* TAB 1: MEUS PRODUTOS */}

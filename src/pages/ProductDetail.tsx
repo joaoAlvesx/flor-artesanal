@@ -1,6 +1,8 @@
+import ProductReviews from "@/components/ProductReviews";
+import RatingSummary from "@/components/RatingSummary";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Heart, Share2, ShoppingCart, Star, Store } from "lucide-react";
+import { ArrowLeft, Heart, Share2, ShoppingCart, Store } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
@@ -172,11 +174,7 @@ const ProductDetail = () => {
               </Link>
             )}
 
-            <div className="flex" aria-hidden>
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-primary text-primary" />
-              ))}
-            </div>
+            <RatingSummary product={product} />
 
             {price}
 
@@ -199,6 +197,7 @@ const ProductDetail = () => {
           </div>
         </div>
 
+        <ProductReviews key={product.id} productId={product.id} />
         {related.length > 0 && producer && (
           <section className="mt-12 md:mt-20">
             <h2 className="mb-6 font-artisan text-2xl font-bold text-foreground md:text-3xl">

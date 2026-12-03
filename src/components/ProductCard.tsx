@@ -1,5 +1,6 @@
+import RatingSummary from "@/components/RatingSummary";
 import { Link } from "react-router-dom";
-import { Heart, ShoppingCart, Star, Store } from "lucide-react";
+import { Heart, ShoppingCart, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -57,11 +58,7 @@ const ProductCard = ({ product, producer }: Props) => {
             <span className="truncate">{producer.name}</span>
           </Link>
         )}
-        <div className="flex" aria-hidden>
-          {[...Array(5)].map((_, i) => (
-            <Star key={i} className="h-3 w-3 fill-primary text-primary md:h-4 md:w-4" />
-          ))}
-        </div>
+        <RatingSummary product={product} />
         {/* O link cobre o card inteiro (after:inset-0); favoritos, produtor e carrinho ficam por cima com z-20 */}
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground md:text-lg">
           <Link to={href} className="after:absolute after:inset-0 after:z-10">{product.name}</Link>
