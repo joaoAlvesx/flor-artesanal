@@ -1,25 +1,62 @@
 import assert from "node:assert/strict";
-import { cepDigits, formatCep, parseViaCep } from "../src/lib/cep.ts";
+import { cepDigits, formatCep, lookupCep, mergeCepAddress, parseViaCep } from "../src/lib/cep.ts";
 
+// Máscara e dígitos
 assert.equal(cepDigits("79.290-000 "), "79290000");
 assert.equal(cepDigits("792900001234"), "79290000");
 assert.equal(formatCep("79290"), "79290");
 assert.equal(formatCep("792900"), "79290-0");
 assert.equal(formatCep("79290000"), "79290-000");
 
+// Leitura da resposta
 assert.deepEqual(
-  parseViaCep({ cep: "79240-000", logradouro: "Rua X ", bairro: "Centro", localidade: "Jardim", uf: "ms" }),
+  parseViaCep({ logradouro: "Rua X ", bairro: "Centro", localidade: "Jardim", uf: "ms" }),
   { street: "Rua X", neighborhood: "Centro", city: "Jardim", state: "MS" },
 );
-// CEP geral de cidade: sem rua e bairro
 assert.deepEqual(
   parseViaCep({ logradouro: "", bairro: "", localidade: "Jardim", uf: "MS" }),
   { street: "", neighborhood: "", city: "Jardim", state: "MS" },
 );
 assert.equal(parseViaCep({ erro: true }), null);
 assert.equal(parseViaCep({ erro: "true" }), null);
-assert.equal(parseViaCep(null), null);
-assert.equal(parseViaCep({ localidade: "Jardim", uf: "MSX" }), null);
-assert.equal(parseViaCep({ localidade: "", uf: "MS" }), null);
-assert.equal(parseViaCep({ localidade: 123, uf: "MS" }), null);
-console.log("OK: CEP (máscara e leitura da resposta do ViaCEP).");
+// Formato inesperado é falha, não "CEP não encontrado"
+for (const bad of [null, "x", {}, { localidade: "Jardim", uf: "XX" }, { localidade: "", uf: "MS" }, { localidade: 123, uf: "MS" }]) {
+  assert.throws(() => parseViaCep(bad), /inválida/);
+}
+
+// Mescla no formulário
+const none = new Set();
+const old = { street: "Rua Antiga", neighborhood: "Vila", city: "Campo Grande", state: "MS" };
+const full = { street: "Rua Nova", neighborhood: "Centro", city: "Jardim", state: "MS" };
+const generic = { street: "", neighborhood: "", city: "Bonito", state: "MS" };
+// Editando endereço salvo e trocando o CEP: tudo vem do CEP novo
+assert.deepEqual(mergeCepAddress(old, full, none, {}), full);
+// CEP geral não apaga rua/bairro digitados à mão (não vieram de busca)...
+assert.deepEqual(mergeCepAddress(old, generic, none, {}), { ...old, city: "Bonito" });
+// ...mas limpa rua/bairro que a busca anterior preencheu (não mistura dois CEPs)
+assert.deepEqual(mergeCepAddress(full, generic, none, full), { street: "", neighborhood: "", city: "Bonito", state: "MS" });
+// Campo editado à mão durante a busca nunca é sobrescrito
+assert.deepEqual(mergeCepAddress({ ...old, street: "Minha rua" }, full, new Set(["street"]), {}), { ...full, street: "Minha rua" });
+
+// lookupCep com fetch simulado
+const realFetch = globalThis.fetch;
+const calls = [];
+const fakeFetch = (status, body) => async (url) => { calls.push(url); return new Response(JSON.stringify(body), { status }); };
+try {
+  globalThis.fetch = fakeFetch(200, { logradouro: "Rua X", bairro: "B", localidade: "Jardim", uf: "MS" });
+  assert.equal((await lookupCep("79240-000")).city, "Jardim");
+  assert.equal(calls.at(-1), "https://viacep.com.br/ws/79240000/json/");
+  assert.equal(await lookupCep("7924"), null); // incompleto: não consulta
+  assert.equal(calls.length, 1);
+  globalThis.fetch = fakeFetch(200, { erro: true });
+  assert.equal(await lookupCep("00000000"), null);
+  globalThis.fetch = fakeFetch(400, {});
+  assert.equal(await lookupCep("00000000"), null);
+  globalThis.fetch = fakeFetch(500, {});
+  await assert.rejects(lookupCep("79240000"));
+  globalThis.fetch = fakeFetch(200, {});
+  await assert.rejects(lookupCep("79240000"));
+} finally {
+  globalThis.fetch = realFetch;
+}
+console.log("OK: CEP (máscara, leitura, mescla no formulário e busca simulada).");

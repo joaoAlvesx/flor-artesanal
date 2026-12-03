@@ -1,6 +1,10 @@
-// Busca de endereço pelo CEP no ViaCEP (serviço público, sem chave). Sem imports com "@/" para rodar em scripts/check-cep.mjs.
+// Busca de endereço pelo CEP no ViaCEP (serviço público, sem chave).
+// Sem imports com "@/" para rodar em scripts/check-cep.mjs.
+import { BRAZILIAN_UFS } from "./validation.ts";
 
 export type CepAddress = { street: string; neighborhood: string; city: string; state: string };
+export type CepField = keyof CepAddress;
+export const CEP_FIELDS: CepField[] = ["street", "neighborhood", "city", "state"];
 
 export const cepDigits = (value: string) => value.replace(/\D/g, "").slice(0, 8);
 
@@ -12,17 +16,40 @@ export const formatCep = (value: string) => {
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-// null = CEP inexistente. CEPs de cidade pequena vêm sem rua/bairro: esses campos ficam vazios para o cliente preencher.
+// null = o ViaCEP disse que o CEP não existe. Resposta fora do formato lança erro (tratada como falha, não como "não encontrado").
+// CEPs de cidade pequena vêm sem rua/bairro: esses campos vêm vazios.
 export function parseViaCep(body: unknown): CepAddress | null {
-  if (!body || typeof body !== "object" || "erro" in body) return null;
+  if (!body || typeof body !== "object") throw new Error("Resposta inválida do ViaCEP");
   const data = body as Record<string, unknown>;
+  if (data.erro === true || data.erro === "true") return null;
   const state = text(data.uf).toUpperCase();
   const city = text(data.localidade);
-  if (!/^[A-Z]{2}$/.test(state) || !city) return null;
+  if (!BRAZILIAN_UFS.includes(state) || !city) throw new Error("Resposta inválida do ViaCEP");
   return { street: text(data.logradouro), neighborhood: text(data.bairro), city, state };
 }
 
-// Lança erro em falha de rede/tempo esgotado; devolve null se o CEP não existe
+/**
+ * Aplica o resultado de um CEP novo ao endereço do formulário.
+ * - manual: campos que o cliente editou à mão depois de mudar o CEP (nunca são sobrescritos)
+ * - previousAuto: valores que a busca anterior preencheu; se o novo CEP não traz rua/bairro,
+ *   esses valores automáticos são limpos (não misturam endereço de dois CEPs), mas o que o cliente digitou fica.
+ */
+export function mergeCepAddress(
+  current: CepAddress,
+  found: CepAddress,
+  manual: ReadonlySet<CepField>,
+  previousAuto: Partial<CepAddress>,
+): CepAddress {
+  const next = { ...current };
+  for (const field of CEP_FIELDS) {
+    if (manual.has(field)) continue;
+    if (found[field]) next[field] = found[field];
+    else if (current[field] && current[field] === previousAuto[field]) next[field] = "";
+  }
+  return next;
+}
+
+// Lança erro em falha de rede, tempo esgotado ou resposta inválida; devolve null se o CEP não existe
 export async function lookupCep(cep: string, signal?: AbortSignal): Promise<CepAddress | null> {
   const digits = cepDigits(cep);
   if (digits.length !== 8) return null;
