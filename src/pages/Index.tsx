@@ -20,7 +20,7 @@ const Index = () => {
       <main>
         <Hero />
         <ProducerGrid />
-        <ProductGrid />
+        <ProductGrid limit={6} />
         <About />
       </main>
       <Footer />

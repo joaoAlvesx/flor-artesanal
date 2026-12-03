@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   Copy,
   LoaderCircle,
@@ -22,6 +23,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -323,12 +325,36 @@ export default function Checkout() {
 
   const finished = payment && ["paid", "refunded"].includes(payment.orderStatus);
   const paymentExpired = payment && ["expired", "cancelled"].includes(payment.orderStatus);
+  // A etapa vem do estado existente: sem cotação = endereço, com cotação = frete, com pedido reservado = pagamento
+  const step = session ? 3 : quote ? 2 : 1;
+  const itemsCents = Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100);
+  const totalCents = session?.order.totalCents ?? itemsCents + selectedShippingCents;
+  const expiresAt = session ? new Date(session.order.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+
+  const summary = (
+    <div className="space-y-4">
+      {!session && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
+      <div className="space-y-2 border-t pt-4 text-sm">
+        <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? itemsCents)}</span></div>
+        <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
+        <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span className="text-primary-text">{formatCents(totalCents)}</span></div>
+      </div>
+      {session && !finished && !paymentExpired && <Alert><Clock3 className="h-4 w-4" /><AlertTitle>Estoque reservado</AlertTitle><AlertDescription>Conclua o pagamento até {expiresAt}.</AlertDescription></Alert>}
+      <p className="text-xs text-muted-foreground">
+        Ao pagar, você concorda com os <Link className="text-primary-text underline" to="/termos">Termos de Uso</Link> e a{" "}
+        <Link className="text-primary-text underline" to="/trocas-e-devolucoes">Política de Trocas e Devoluções</Link>.
+      </p>
+    </div>
+  );
+
+  // No celular fica fixo no rodapé, ao alcance do polegar; no desktop volta ao fluxo normal do card
+  const actionBar = "fixed inset-x-0 bottom-0 z-40 space-y-2 border-t border-border bg-background/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none";
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="container mx-auto max-w-6xl px-4 py-8 sm:py-12">
-        <div className="mb-8">
+      <main className="container mx-auto max-w-6xl px-4 pb-32 pt-6 sm:pt-10 lg:pb-12">
+        <div className="mb-6">
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary-text">Compra segura</p>
           <h1 className="font-artisan text-3xl font-bold sm:text-4xl">Finalizar pedido</h1>
         </div>
@@ -340,7 +366,7 @@ export default function Checkout() {
         ) : !session && items.length === 0 ? (
           <Card className="mx-auto max-w-xl text-center">
             <CardHeader><CardTitle>Seu carrinho está vazio</CardTitle><CardDescription>Escolha seus produtos antes de iniciar o checkout.</CardDescription></CardHeader>
-            <CardContent><Button asChild><Link to="/">Ver produtos</Link></Button></CardContent>
+            <CardContent><Button asChild><Link to="/produtos">Ver produtos</Link></Button></CardContent>
           </Card>
         ) : !profileIsComplete(profile) ? (
           <Alert variant="destructive" className="mx-auto max-w-2xl">
@@ -355,138 +381,167 @@ export default function Checkout() {
             <AlertDescription className="space-y-3"><p>Precisamos do destino para calcular o frete.</p><Button asChild variant="outline"><Link to="/minha-conta">Cadastrar endereço</Link></Button></AlertDescription>
           </Alert>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
-            <div className="space-y-6">
-              {!session && (
-                <>
+          <>
+            {!finished && (
+              <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Etapas do pedido">
+                {["Endereço", "Frete", "Pagamento"].map((label, index) => {
+                  const n = index + 1;
+                  return (
+                    <li key={label} aria-current={n === step ? "step" : undefined} className="space-y-1.5">
+                      <div className={`h-1.5 rounded-full ${n <= step ? "bg-primary" : "bg-muted"}`} />
+                      <p className={`text-xs font-medium sm:text-sm ${n === step ? "text-foreground" : "text-muted-foreground"}`}>
+                        <span className="sr-only">Etapa {n} de 3: </span>{label}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {/* Resumo recolhido no topo, só no celular */}
+            <Collapsible className="mb-6 rounded-lg border bg-card lg:hidden">
+              <CollapsibleTrigger className="group flex w-full items-center justify-between p-4 text-sm font-medium">
+                <span className="flex items-center gap-2">Resumo do pedido<ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" /></span>
+                <span className="font-bold text-primary-text">{formatCents(totalCents)}</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="px-4 pb-4">{summary}</CollapsibleContent>
+            </Collapsible>
+
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
+              <div className="space-y-6">
+                {step === 1 && (
                   <Card>
-                    <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="h-5 w-5 text-primary" />Endereço de entrega</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="h-5 w-5 text-primary-text" />Endereço de entrega</CardTitle></CardHeader>
                     <CardContent>
                       <RadioGroup value={addressId} onValueChange={resetQuote} className="space-y-3">
                         {addresses.map((address) => (
-                          <Label key={address.id} htmlFor={`address-${address.id}`} className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-muted/30">
+                          <Label key={address.id} htmlFor={`address-${address.id}`} className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-muted/30 has-[:checked]:border-primary">
                             <RadioGroupItem id={`address-${address.id}`} value={address.id} className="mt-1" />
                             <span><span className="flex items-center gap-2 font-medium">{address.label}{address.is_default && <Badge variant="secondary">Principal</Badge>}</span><span className="mt-1 block text-sm font-normal text-muted-foreground">{addressText(address)}</span></span>
                           </Label>
                         ))}
                       </RadioGroup>
-                      <Button onClick={calculateShipping} disabled={!addressId || busy !== null} className="mt-4">
-                        {busy === "quote" ? <LoaderCircle className="animate-spin" /> : <Truck />} {quote ? "Recalcular frete" : "Calcular frete"}
-                      </Button>
+                      <Link to="/minha-conta" className="mt-3 inline-block text-sm text-primary-text underline">Gerenciar endereços</Link>
+                      <div className={`${actionBar} lg:mt-6`}>
+                        <Button onClick={calculateShipping} disabled={!addressId || busy !== null} size="lg" className="w-full">
+                          {busy === "quote" ? <LoaderCircle className="animate-spin" /> : <Truck />} Calcular frete e continuar
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
+                )}
 
-                  {quote && (
-                    <Card>
-                      <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><Truck className="h-5 w-5 text-primary" />Opções de envio</CardTitle><CardDescription>Há uma remessa separada para cada produtor.</CardDescription></CardHeader>
-                      <CardContent className="space-y-6">
-                        {quote.groups.map((group) => (
-                          <div key={group.producerId} className="space-y-3">
-                            <div><h3 className="font-semibold">{group.producerName}</h3><p className="text-sm text-muted-foreground">{group.items.map((item) => `${item.quantity}x ${item.name}`).join(", ")}</p></div>
-                            <RadioGroup value={String(selections[group.producerId] ?? "")} onValueChange={(value) => setSelections((current) => ({ ...current, [group.producerId]: Number(value) }))}>
-                              {group.options.map((option) => (
-                                <Label key={option.serviceId} htmlFor={`shipping-${group.producerId}-${option.serviceId}`} className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-muted/30">
-                                  <RadioGroupItem id={`shipping-${group.producerId}-${option.serviceId}`} value={String(option.serviceId)} />
-                                  <span className="min-w-0 flex-1"><span className="block font-medium">{option.carrier.name} — {option.serviceName}</span><span className="text-sm font-normal text-muted-foreground">{option.deliveryDays === null ? "Prazo informado após a postagem" : `Até ${option.deliveryDays} dias úteis`}</span></span>
-                                  <span className="font-semibold text-primary-text">{formatCents(option.priceCents)}</span>
-                                </Label>
-                              ))}
-                            </RadioGroup>
-                          </div>
-                        ))}
+                {step === 2 && quote && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-artisan"><Truck className="h-5 w-5 text-primary-text" />Opções de envio</CardTitle>
+                      <CardDescription>Há uma remessa separada para cada produtor.</CardDescription>
+                      {selectedAddress && (
+                        <div className="flex items-start justify-between gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+                          <span className="min-w-0"><span className="font-medium">Entregar em: </span><span className="text-muted-foreground">{addressText(selectedAddress)}</span></span>
+                          <button type="button" onClick={() => resetQuote(addressId)} disabled={busy !== null} className="shrink-0 font-medium text-primary-text underline">Alterar</button>
+                        </div>
+                      )}
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      {quote.groups.map((group) => (
+                        <div key={group.producerId} className="space-y-3">
+                          <div><h3 className="font-semibold">{group.producerName}</h3><p className="text-sm text-muted-foreground">{group.items.map((item) => `${item.quantity}x ${item.name}`).join(", ")}</p></div>
+                          <RadioGroup value={String(selections[group.producerId] ?? "")} onValueChange={(value) => setSelections((current) => ({ ...current, [group.producerId]: Number(value) }))}>
+                            {group.options.map((option) => (
+                              <Label key={option.serviceId} htmlFor={`shipping-${group.producerId}-${option.serviceId}`} className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-muted/30 has-[:checked]:border-primary">
+                                <RadioGroupItem id={`shipping-${group.producerId}-${option.serviceId}`} value={String(option.serviceId)} />
+                                <span className="min-w-0 flex-1"><span className="block font-medium">{option.carrier.name} — {option.serviceName}</span><span className="text-sm font-normal text-muted-foreground">{option.deliveryDays === null ? "Prazo informado após a postagem" : `Até ${option.deliveryDays} dias úteis`}</span></span>
+                                <span className="font-semibold text-primary-text">{formatCents(option.priceCents)}</span>
+                              </Label>
+                            ))}
+                          </RadioGroup>
+                        </div>
+                      ))}
+                      <div className={actionBar}>
                         <Button onClick={confirmCheckout} disabled={!hasAllShippingSelections || busy !== null} size="lg" className="w-full">
-                          {busy === "checkout" ? <LoaderCircle className="animate-spin" /> : <PackageCheck />} Reservar e ir para pagamento
+                          {busy === "checkout" ? <LoaderCircle className="animate-spin" /> : <PackageCheck />} Reservar e ir para pagamento · {formatCents(totalCents)}
                         </Button>
                         <p className="text-center text-xs text-muted-foreground">O frete será conferido novamente antes de reservar o estoque.</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </>
-              )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
-              {session && !finished && !paymentExpired && (
-                <Card>
-                  <CardHeader><CardTitle className="font-artisan">Pagamento</CardTitle><CardDescription>Pedido #{session.order.number}. A reserva expira às {new Date(session.order.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.</CardDescription></CardHeader>
-                  <CardContent>
-                    {payment?.orderStatus === "payment_failed" && (
-                      <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertTitle>Pagamento não aprovado</AlertTitle><AlertDescription>Você pode tentar novamente com outro cartão enquanto a reserva estiver ativa.</AlertDescription></Alert>
-                    )}
-                    <Tabs defaultValue="pix">
-                      <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="pix">Pix</TabsTrigger><TabsTrigger value="card">Cartão</TabsTrigger></TabsList>
-                      <TabsContent value="pix" className="pt-4">
-                        {payment?.payment.paymentMethod === "pix" && payment.payment.qrCode ? (
-                          <div className="space-y-4 text-center">
-                            <div className="mx-auto w-fit rounded-xl border bg-white p-4"><QRCodeSVG value={payment.payment.qrCode} size={220} level="M" /></div>
-                            <p className="text-sm text-muted-foreground">Leia o QR Code no aplicativo do seu banco ou copie o código.</p>
-                            <div className="flex flex-col justify-center gap-2 sm:flex-row"><Button onClick={copyPix}><Copy />Copiar Pix</Button><Button variant="outline" onClick={checkPayment} disabled={busy !== null}>{busy === "status" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Verificar pagamento</Button></div>
-                            {payment.payment.ticketUrl && <a className="text-sm text-primary-text underline" href={payment.payment.ticketUrl} target="_blank" rel="noreferrer">Abrir instruções do Mercado Pago</a>}
-                          </div>
-                        ) : (
-                          <div className="space-y-4"><p className="text-sm text-muted-foreground">O QR Code será válido durante o período da reserva.</p><Button onClick={payWithPix} disabled={busy !== null} className="w-full" size="lg">{busy === "pix" ? <LoaderCircle className="animate-spin" /> : null}Gerar QR Code Pix</Button></div>
-                        )}
-                      </TabsContent>
-                      <TabsContent value="card" className="pt-4">
-                        {payment?.payment.challengeUrl ? (
-                          <div className="space-y-3"><Alert><Clock3 className="h-4 w-4" /><AlertTitle>Confirme com seu banco</AlertTitle><AlertDescription>Conclua a autenticação abaixo. A confirmação será consultada automaticamente.</AlertDescription></Alert>
-                            {/* Validar estas permissões com um desafio 3DS real no sandbox. */}
-                            <iframe sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation" referrerPolicy="no-referrer" title="Autenticação do cartão" src={payment.payment.challengeUrl} className="h-[520px] w-full rounded-lg border" /></div>
-                        ) : (
-                          <div className={busy === "card" ? "pointer-events-none opacity-70" : ""}>
-                            <CardPayment
-                              initialization={{ amount: session.order.totalCents / 100, payer: { email: profile?.email ?? undefined, identification: { type: (profile?.tax_id ?? "").replace(/\D/g, "").length === 14 ? "CNPJ" : "CPF", number: (profile?.tax_id ?? "").replace(/\D/g, "") } } }}
-                              customization={{ paymentMethods: { minInstallments: 1, maxInstallments: 12, types: { included: ["credit_card", "debit_card", "prepaid_card"] } } }}
-                              locale="pt-BR"
-                              onSubmit={payWithCard}
-                              onError={() => toast({ title: "Não foi possível carregar o formulário do cartão", variant: "destructive" })}
-                            />
-                          </div>
-                        )}
-                      </TabsContent>
-                    </Tabs>
-                  </CardContent>
-                </Card>
-              )}
+                {session && !finished && !paymentExpired && (
+                  <Card>
+                    <CardHeader><CardTitle className="font-artisan">Pagamento</CardTitle><CardDescription>Pedido #{session.order.number}. A reserva expira às {expiresAt}.</CardDescription></CardHeader>
+                    <CardContent>
+                      {payment?.orderStatus === "payment_failed" && (
+                        <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertTitle>Pagamento não aprovado</AlertTitle><AlertDescription>Você pode tentar novamente com outro cartão enquanto a reserva estiver ativa.</AlertDescription></Alert>
+                      )}
+                      <Tabs defaultValue="pix">
+                        <TabsList className="grid h-11 w-full grid-cols-2"><TabsTrigger value="pix" className="h-9">Pix</TabsTrigger><TabsTrigger value="card" className="h-9">Cartão</TabsTrigger></TabsList>
+                        <TabsContent value="pix" className="pt-4">
+                          {payment?.payment.paymentMethod === "pix" && payment.payment.qrCode ? (
+                            <div className="space-y-4 text-center">
+                              {/* No celular o cliente paga no mesmo aparelho: "copiar" vem antes do QR Code */}
+                              <Button onClick={copyPix} size="lg" className="w-full sm:w-auto"><Copy />Copiar código Pix</Button>
+                              <p className="text-sm text-muted-foreground">Cole o código no aplicativo do seu banco, ou leia o QR Code de outro aparelho.</p>
+                              <div className="mx-auto w-fit rounded-xl border bg-white p-4"><QRCodeSVG value={payment.payment.qrCode} size={200} level="M" /></div>
+                              <Button variant="outline" onClick={checkPayment} disabled={busy !== null} className="w-full sm:w-auto">{busy === "status" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Verificar pagamento</Button>
+                              {payment.payment.ticketUrl && <a className="block text-sm text-primary-text underline" href={payment.payment.ticketUrl} target="_blank" rel="noreferrer">Abrir instruções do Mercado Pago</a>}
+                            </div>
+                          ) : (
+                            <div className="space-y-4"><p className="text-sm text-muted-foreground">O QR Code será válido durante o período da reserva.</p><Button onClick={payWithPix} disabled={busy !== null} className="w-full" size="lg">{busy === "pix" ? <LoaderCircle className="animate-spin" /> : null}Gerar Pix</Button></div>
+                          )}
+                        </TabsContent>
+                        <TabsContent value="card" className="pt-4">
+                          {payment?.payment.challengeUrl ? (
+                            <div className="space-y-3"><Alert><Clock3 className="h-4 w-4" /><AlertTitle>Confirme com seu banco</AlertTitle><AlertDescription>Conclua a autenticação abaixo. A confirmação será consultada automaticamente.</AlertDescription></Alert>
+                              {/* Validar estas permissões com um desafio 3DS real no sandbox. */}
+                              <iframe sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation" referrerPolicy="no-referrer" title="Autenticação do cartão" src={payment.payment.challengeUrl} className="h-[520px] w-full rounded-lg border" /></div>
+                          ) : (
+                            <div className={busy === "card" ? "pointer-events-none opacity-70" : ""}>
+                              <CardPayment
+                                initialization={{ amount: session.order.totalCents / 100, payer: { email: profile?.email ?? undefined, identification: { type: (profile?.tax_id ?? "").replace(/\D/g, "").length === 14 ? "CNPJ" : "CPF", number: (profile?.tax_id ?? "").replace(/\D/g, "") } } }}
+                                customization={{ paymentMethods: { minInstallments: 1, maxInstallments: 12, types: { included: ["credit_card", "debit_card", "prepaid_card"] } } }}
+                                locale="pt-BR"
+                                onSubmit={payWithCard}
+                                onError={() => toast({ title: "Não foi possível carregar o formulário do cartão", variant: "destructive" })}
+                              />
+                            </div>
+                          )}
+                        </TabsContent>
+                      </Tabs>
+                    </CardContent>
+                  </Card>
+                )}
 
-              {session && paymentExpired && (
-                <Card>
-                  <CardContent className="space-y-4 py-8 text-center">
-                    <Clock3 className="mx-auto h-12 w-12 text-muted-foreground" />
-                    <div><h2 className="font-artisan text-2xl font-bold">A reserva expirou</h2><p className="mt-2 text-muted-foreground">Os produtos voltaram ao estoque. Calcule o frete novamente para criar outro pedido.</p></div>
-                    <Button onClick={restartCheckout}>Refazer checkout</Button>
-                  </CardContent>
-                </Card>
-              )}
+                {session && paymentExpired && (
+                  <Card>
+                    <CardContent className="space-y-4 py-8 text-center">
+                      <Clock3 className="mx-auto h-12 w-12 text-muted-foreground" />
+                      <div><h2 className="font-artisan text-2xl font-bold">A reserva expirou</h2><p className="mt-2 text-muted-foreground">Os produtos voltaram ao estoque. Calcule o frete novamente para criar outro pedido.</p></div>
+                      <Button onClick={restartCheckout}>Refazer checkout</Button>
+                    </CardContent>
+                  </Card>
+                )}
 
-              {session && finished && (
-                <Card className="border-primary/30 text-center">
-                  <CardContent className="space-y-4 py-10">
-                    {payment.orderStatus === "paid" ? <CheckCircle2 className="mx-auto h-14 w-14 text-primary" /> : <AlertCircle className="mx-auto h-14 w-14 text-destructive" />}
-                    <div><h2 className="font-artisan text-2xl font-bold">{payment.orderStatus === "paid" ? "Pedido confirmado!" : "Pagamento devolvido"}</h2><p className="mt-2 text-muted-foreground">{payment.orderStatus === "paid" ? "Você pode acompanhar a preparação e o envio em Minha conta." : "Não havia mais estoque disponível quando o pagamento foi confirmado."}</p></div>
-                    <Button asChild><Link to={`/minha-conta/pedidos/${session.order.id}`}>Acompanhar pedido</Link></Button>
-                  </CardContent>
+                {session && finished && (
+                  <Card className="border-primary/30 text-center">
+                    <CardContent className="space-y-4 py-10">
+                      {payment.orderStatus === "paid" ? <CheckCircle2 className="mx-auto h-14 w-14 text-primary-text" /> : <AlertCircle className="mx-auto h-14 w-14 text-destructive" />}
+                      <div><h2 className="font-artisan text-2xl font-bold">{payment.orderStatus === "paid" ? "Pedido confirmado!" : "Pagamento devolvido"}</h2><p className="mt-2 text-muted-foreground">{payment.orderStatus === "paid" ? "Você pode acompanhar a preparação e o envio em Minha conta." : "Não havia mais estoque disponível quando o pagamento foi confirmado."}</p></div>
+                      <Button asChild><Link to={`/minha-conta/pedidos/${session.order.id}`}>Acompanhar pedido</Link></Button>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+
+              <aside className="hidden lg:block">
+                <Card className="lg:sticky lg:top-24">
+                  <CardHeader><CardTitle className="font-artisan">Resumo</CardTitle></CardHeader>
+                  <CardContent>{summary}</CardContent>
                 </Card>
-              )}
+              </aside>
             </div>
-
-            <aside>
-              <Card className="lg:sticky lg:top-24">
-                <CardHeader><CardTitle className="font-artisan">Resumo</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                  {!session && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
-                  <div className="space-y-2 border-t pt-4 text-sm">
-                    <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100))}</span></div>
-                    <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
-                    <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span className="text-primary-text">{formatCents(session?.order.totalCents ?? Math.round(items.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) + selectedShippingCents)}</span></div>
-                  </div>
-                  {session && !finished && !paymentExpired && <Alert><Clock3 className="h-4 w-4" /><AlertTitle>Estoque reservado</AlertTitle><AlertDescription>Conclua o pagamento até {new Date(session.order.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.</AlertDescription></Alert>}
-                  <p className="text-xs text-muted-foreground">
-                    Ao pagar, você concorda com os <Link className="text-primary-text underline" to="/termos">Termos de Uso</Link> e a{" "}
-                    <Link className="text-primary-text underline" to="/trocas-e-devolucoes">Política de Trocas e Devoluções</Link>.
-                  </p>
-                </CardContent>
-              </Card>
-            </aside>
-          </div>
+          </>
         )}
       </main>
       <TermsAcceptanceDialog
@@ -498,7 +553,7 @@ export default function Checkout() {
           toast({ title: "Aceite registrado", description: "Confirme o pedido novamente para reservar o estoque." });
         }}
       />
-      <Footer />
+      <div className="hidden lg:block"><Footer /></div>
     </div>
   );
 }

@@ -4,15 +4,19 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import { AuthProvider } from "@/context/AuthContext";
 import CartDrawer from "@/components/CartDrawer";
 import WishlistDrawer from "@/components/WishlistDrawer";
+import BottomNav from "@/components/BottomNav";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Admin from "./pages/Admin";
 import ProducerDetail from "./pages/ProducerDetail";
+import ProductDetail from "./pages/ProductDetail";
+import Products from "./pages/Products";
 import NotFound from "./pages/NotFound";
 import CustomerAuth from "./pages/CustomerAuth";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -29,6 +33,7 @@ import Returns from "./pages/Returns";
 const queryClient = new QueryClient();
 
 const App = () => (
+  <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <CartProvider>
@@ -43,6 +48,8 @@ const App = () => (
                 <Route path="/" element={<Index />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/produtor/:slug" element={<ProducerDetail />} />
+                <Route path="/produtos" element={<Products />} />
+                <Route path="/produto/:id" element={<ProductDetail />} />
                 <Route path="/entrar" element={<CustomerAuth mode="login" />} />
                 <Route path="/cadastro" element={<CustomerAuth mode="signup" />} />
                 <Route path="/recuperar-senha" element={<ForgotPassword />} />
@@ -57,12 +64,14 @@ const App = () => (
                 <Route path="/trocas-e-devolucoes" element={<Returns />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <BottomNav />
             </BrowserRouter>
           </TooltipProvider>
         </WishlistProvider>
       </CartProvider>
     </AuthProvider>
   </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

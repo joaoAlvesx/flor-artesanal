@@ -60,7 +60,7 @@ export default function CustomerOrders() {
                 <PackageOpen className="mb-4 h-12 w-12 text-muted-foreground" />
                 <h3 className="text-lg font-medium">Você ainda não possui pedidos</h3>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">Quando o checkout estiver disponível, suas compras aparecerão aqui.</p>
-                <Button asChild className="mt-6"><Link to="/#produtos">Conhecer os produtos</Link></Button>
+                <Button asChild className="mt-6"><Link to="/produtos">Conhecer os produtos</Link></Button>
               </CardContent>
             </Card>
           ) : (

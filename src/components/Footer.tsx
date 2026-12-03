@@ -7,7 +7,7 @@ const Footer = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-gradient-earth border-t border-border">
+    <footer className="bg-muted border-t border-border">
       <div className="container mx-auto px-4 py-12 sm:py-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Brand */}
@@ -29,7 +29,7 @@ const Footer = () => {
               <Link to="/#home" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Início
               </Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">
+              <Link to="/produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Produtos
               </Link>
               <Link to="/#sobre" className="block text-muted-foreground hover:text-primary-text transition-organic">
@@ -41,16 +41,16 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Ainda não há filtro por categoria. Todos os links abrem a seção de produtos. */}
+          {/* Categorias são texto livre no admin: o link busca pelo termo em vez de filtrar por categoria exata. */}
           <div className="space-y-4">
             <h4 className="font-semibold text-foreground">Categorias</h4>
             <div className="space-y-2">
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Mel</Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Doce de Leite</Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Queijos</Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Geleias e Compotas</Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Rapadura e Melado</Link>
-              <Link to="/#produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">Bebidas Artesanais</Link>
+              <Link to="/produtos?q=Mel" className="block text-muted-foreground hover:text-primary-text transition-organic">Mel</Link>
+              <Link to="/produtos?q=Doce de Leite" className="block text-muted-foreground hover:text-primary-text transition-organic">Doce de Leite</Link>
+              <Link to="/produtos?q=Queijo" className="block text-muted-foreground hover:text-primary-text transition-organic">Queijos</Link>
+              <Link to="/produtos?q=Geleia" className="block text-muted-foreground hover:text-primary-text transition-organic">Geleias e Compotas</Link>
+              <Link to="/produtos?q=Rapadura" className="block text-muted-foreground hover:text-primary-text transition-organic">Rapadura e Melado</Link>
+              <Link to="/produtos?q=Licor" className="block text-muted-foreground hover:text-primary-text transition-organic">Bebidas Artesanais</Link>
             </div>
           </div>
 
