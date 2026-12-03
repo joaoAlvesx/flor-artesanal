@@ -358,8 +358,24 @@ O Supabase já disponibiliza às Edge Functions `SUPABASE_URL`, chaves públicas
 | Melhor Envio access/refresh tokens | Supabase Vault, gravados pelo fluxo OAuth |
 | DNS SPF/DKIM/DMARC | Provedor DNS do domínio |
 | Webhook secret Mercado Pago | Supabase Edge Function Secrets |
+| `MELHOR_ENVIO_CRON_SECRET` (renovação diária do token) | Supabase Edge Function Secrets e Vault (`melhor_envio_cron_secret`) |
 
 Não colocar valores reais neste documento, no GitHub, em issues ou no código.
+
+### Renovação automática do token do Melhor Envio
+
+O access token do Melhor Envio vale 30 dias e o refresh token 45. Sem renovação agendada, se ninguém cotar frete entre o dia 30 e o 45 o checkout para com "autorize a aplicação novamente". A migration `20261209000100_melhor_envio_renovacao.sql` agenda (pg_cron, 09:17 UTC) uma chamada diária à função `melhor-envio-oauth`, que renova quando faltam 7 dias ou menos. Configuração única, em produção:
+
+1. gere um segredo aleatório de 32+ caracteres (ex.: `openssl rand -hex 32`);
+2. Edge Function Secrets: `MELHOR_ENVIO_CRON_SECRET=<segredo>`;
+3. SQL editor:
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co/functions/v1/melhor-envio-oauth', 'melhor_envio_cron_url');
+   select vault.create_secret('<segredo>', 'melhor_envio_cron_secret');
+   ```
+4. aplique a migration e publique `melhor-envio-oauth` e `shipping-quotes`.
+
+Para conferir: `select status_code, content from net._http_response order by created desc limit 5;` deve mostrar `200` com `NOT_DUE` ou `renewed`. Se a renovação falhar, o painel admin mostra o aviso no topo e em **Requer atenção** antes do frete parar.
 
 ---
 

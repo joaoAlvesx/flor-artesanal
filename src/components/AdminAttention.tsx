@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loadAttention } from "@/lib/attention";
 import { formatCents } from "@/lib/customer";
+import type { MelhorEnvioAttention } from "@/lib/melhorEnvioAttention";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-export default function AdminAttention() {
+export default function AdminAttention({ melhorEnvio }: { melhorEnvio: MelhorEnvioAttention | null }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadAttention>> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -36,6 +37,18 @@ export default function AdminAttention() {
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader><CardTitle className="font-artisan">Integração de frete</CardTitle></CardHeader>
+        <CardContent>
+          {melhorEnvio ? (
+            <div className="space-y-1">
+              <Badge variant={melhorEnvio.severity === "error" ? "destructive" : "secondary"}>{melhorEnvio.severity === "error" ? "Frete parado" : "Atenção"}</Badge>
+              <p className="font-medium">{melhorEnvio.title}</p>
+              <p>{melhorEnvio.description}</p>
+            </div>
+          ) : <p>Melhor Envio autorizado e renovando sozinho.</p>}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader><CardTitle className="font-artisan">Estornos pendentes ou com erro</CardTitle></CardHeader>
         <CardContent>

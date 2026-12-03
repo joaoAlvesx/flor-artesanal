@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import AdminAttention from "@/components/AdminAttention";
+import { melhorEnvioAttention } from "@/lib/melhorEnvioAttention";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -17,7 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, LoaderCircle, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink, AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadProducts, saveProducts, formatPrice, deleteProductFromDatabase, supabase, type Product, type ProductCheckoutStatus } from "@/lib/products";
 import { loadProducers, createProducerWithAccount, loadProducerByUserId, saveProducer, deleteProducer, type Producer } from "@/lib/producers";
 import {
@@ -709,6 +711,17 @@ const Admin = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Frete parado afeta todas as vendas: aviso visível em qualquer aba */}
+        {isSuperAdmin && (() => {
+          const attention = melhorEnvioAttention(melhorEnvioStatus);
+          return attention && (
+            <Alert variant={attention.severity === "error" ? "destructive" : "default"} className="mb-6">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>{attention.title}</AlertTitle>
+              <AlertDescription>{attention.description}</AlertDescription>
+            </Alert>
+          );
+        })()}
         <Tabs defaultValue="products" className="space-y-8">
           <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "max-w-2xl grid-cols-3"}`}>
             <TabsTrigger value="products" className="flex items-center gap-2">
@@ -728,7 +741,7 @@ const Admin = () => {
             )}
             {isSuperAdmin && <TabsTrigger value="attention">Requer atenção</TabsTrigger>}
           </TabsList>
-          {isSuperAdmin && <TabsContent value="attention"><AdminAttention /></TabsContent>}
+          {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioAttention(melhorEnvioStatus)} /></TabsContent>}
 
           {/* TAB 1: MEUS PRODUTOS */}
           <TabsContent value="products" className="grid lg:grid-cols-2 gap-8">

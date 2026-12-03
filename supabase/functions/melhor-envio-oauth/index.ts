@@ -5,6 +5,7 @@ import {
   melhorEnvioAuthorizationUrl,
   melhorEnvioConfig,
   melhorEnvioPublicError,
+  tokenRenewalDue,
 } from "../_shared/melhor-envio.ts";
 import { createAdminClient, requireSuperAdmin } from "../_shared/supabase.ts";
 
@@ -66,6 +67,33 @@ async function handleCallback(request: Request, headers: HeadersInit): Promise<R
   }
 }
 
+// Chamado uma vez por dia pelo pg_cron (migration melhor_envio_renovacao), autenticado pelo segredo
+// MELHOR_ENVIO_CRON_SECRET, sem sessão de usuário. Só renova; não expõe tokens nem dados da conexão.
+async function handleScheduledRefresh(secret: string, headers: HeadersInit): Promise<Response> {
+  const expected = Deno.env.get("MELHOR_ENVIO_CRON_SECRET") ?? "";
+  // Compara hashes de tamanho fixo (não vaza o tamanho/prefixo do segredo pelo tempo de resposta)
+  if (expected.length < 32 || await sha256(secret) !== await sha256(expected)) {
+    return errorResponse("UNAUTHORIZED", "Segredo do agendamento inválido.", 401, headers);
+  }
+  const admin = createAdminClient();
+  try {
+    const { data: connection, error } = await admin
+      .from("melhor_envio_oauth_connections")
+      .select("access_expires_at")
+      .eq("id", "default")
+      .maybeSingle();
+    if (error) throw error;
+    if (!connection) return jsonResponse({ renewed: false, reason: "NOT_CONNECTED" }, 200, headers);
+    if (!tokenRenewalDue(connection.access_expires_at)) return jsonResponse({ renewed: false, reason: "NOT_DUE" }, 200, headers);
+    await getMelhorEnvioAccessToken(admin, true);
+    return jsonResponse({ renewed: true }, 200, headers);
+  } catch (error) {
+    const publicError = melhorEnvioPublicError(error);
+    console.error(`Renovação agendada do Melhor Envio falhou: ${publicError.code}`);
+    return errorResponse(publicError.code, publicError.message, publicError.status, headers);
+  }
+}
+
 Deno.serve(async (request) => {
   const headers = corsHeaders(request);
   if (!headers) return errorResponse("ORIGIN_NOT_ALLOWED", "Origem não autorizada.", 403);
@@ -74,6 +102,9 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") {
     return errorResponse("METHOD_NOT_ALLOWED", "Método não permitido.", 405, headers);
   }
+
+  const cronSecret = request.headers.get("x-cron-secret");
+  if (cronSecret !== null) return handleScheduledRefresh(cronSecret, headers);
 
   let user;
   try {

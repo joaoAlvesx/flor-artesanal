@@ -337,6 +337,22 @@ export async function melhorEnvioRequest<T>(
   return payload as T;
 }
 
+// Renovação agendada: renova quando o access token vence em até 7 dias (vale 30; o refresh vale 45).
+// Assim o refresh token nunca chega a vencer, mesmo semanas sem nenhuma cotação de frete.
+export const RENEW_BEFORE_MS = 7 * 24 * 60 * 60 * 1000;
+export function tokenRenewalDue(accessExpiresAt: string, now = Date.now()): boolean {
+  const expires = new Date(accessExpiresAt).getTime();
+  return !Number.isFinite(expires) || expires - now <= RENEW_BEFORE_MS;
+}
+
+// Falhas de autorização da loja: problema do administrador, não do comprador
+export const MELHOR_ENVIO_AUTH_ERRORS = new Set([
+  "MELHOR_ENVIO_NOT_AUTHORIZED",
+  "MELHOR_ENVIO_REAUTH_REQUIRED",
+  "MELHOR_ENVIO_REFRESH_BUSY",
+  "MELHOR_ENVIO_TOKEN_STORAGE_ERROR",
+]);
+
 export function melhorEnvioPublicError(error: unknown): { code: string; message: string; status: number } {
   if (error instanceof MelhorEnvioError) {
     return { code: error.code, message: error.message, status: error.status };

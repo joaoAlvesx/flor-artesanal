@@ -1,6 +1,7 @@
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import {
   melhorEnvioConfig,
+  MELHOR_ENVIO_AUTH_ERRORS,
   melhorEnvioPublicError,
   melhorEnvioRequest,
 } from "../_shared/melhor-envio.ts";
@@ -376,6 +377,11 @@ Deno.serve(async (request) => {
   } catch (error) {
     if (error instanceof QuoteError) return errorResponse(error.code, error.message, error.status, headers);
     const publicError = melhorEnvioPublicError(error);
+    if (MELHOR_ENVIO_AUTH_ERRORS.has(publicError.code)) {
+      // O administrador vê o motivo no painel (Requer atenção); o comprador recebe uma mensagem simples
+      console.error(`Frete indisponível: ${publicError.code}`);
+      return errorResponse("SHIPPING_UNAVAILABLE", "Não conseguimos calcular o frete agora. Tente novamente mais tarde.", 503, headers);
+    }
     return errorResponse(publicError.code, publicError.message, publicError.status, headers);
   }
 });
