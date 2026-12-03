@@ -144,7 +144,7 @@ export async function deleteProductFromDatabase(id: string): Promise<boolean> {
     if (error) throw error;
 
     try {
-      await deleteCatalogImages(normalizeImages(product.image));
+      await deleteCatalogImages(normalizeImages(product.image), { productId: id });
     } catch (storageError) {
       console.error("Produto removido, mas houve falha ao limpar suas imagens.");
     }

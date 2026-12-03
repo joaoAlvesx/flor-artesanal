@@ -119,31 +119,63 @@ export async function saveProducer(
   }
 }
 
-export async function deleteProducer(id: string): Promise<boolean> {
+export type ProfileChanges = Partial<Pick<Producer, "name" | "bio" | "location" | "image">>;
+
+/**
+ * Grava só os campos alterados. Se a foto mudou, só grava se a foto no banco ainda for `expectedImage`
+ * (a que o formulário leu): outra pessoa pode ter trocado a foto no meio tempo e a antiga já foi apagada.
+ */
+export async function updateProducerProfile(
+  id: string,
+  changes: ProfileChanges,
+  expectedImage?: string,
+): Promise<"ok" | "conflict" | "invalid-image" | "error"> {
   try {
-    const { data: producer, error: readError } = await supabase
-      .from("producers")
-      .select("image")
-      .eq("id", id)
-      .single();
-    if (readError) throw readError;
+    const payload: TablesUpdate<"producers"> = {};
+    if (changes.name !== undefined) payload.name = changes.name;
+    if (changes.bio !== undefined) payload.bio = changes.bio || null;
+    if (changes.location !== undefined) payload.location = changes.location || null;
+    if (changes.image !== undefined) payload.image = changes.image || null;
+    if (!Object.keys(payload).length) return "ok";
 
-    const { error } = await supabase.from("producers").delete().eq("id", id);
+    let query = supabase.from("producers").update(payload).eq("id", id);
+    if (changes.image !== undefined) query = expectedImage ? query.eq("image", expectedImage) : query.is("image", null);
+    const { data, error } = await query.select("id");
+    if (error?.message === "EXTERNAL_IMAGE_NOT_ALLOWED") return "invalid-image";
     if (error) throw error;
+    if (!data?.length) return "conflict";
 
-    if (producer.image) {
+    window.dispatchEvent(new Event("producers:updated"));
+    return "ok";
+  } catch {
+    console.error("Erro ao salvar produtor.");
+    return "error";
+  }
+}
+
+// "in-use": o banco recusou por vínculo (produtos, pedidos, remessas — on delete restrict)
+export async function deleteProducer(id: string): Promise<"ok" | "in-use" | "not-found" | "error"> {
+  try {
+    // A foto vem da própria linha excluída (não de uma leitura anterior, que pode estar desatualizada)
+    const { data, error } = await supabase.from("producers").delete().eq("id", id).select("image");
+    if (error?.code === "23503") return "in-use";
+    if (error) throw error;
+    if (!data?.length) return "not-found";
+
+    const image = data[0].image;
+    if (image) {
       try {
-        await deleteCatalogImages([producer.image]);
-      } catch (storageError) {
+        await deleteCatalogImages([image], { producerId: id });
+      } catch {
         console.error("Produtor removido, mas houve falha ao limpar sua imagem.");
       }
     }
 
     window.dispatchEvent(new Event("producers:updated"));
-    return true;
-  } catch (error) {
+    return "ok";
+  } catch {
     console.error("Erro ao deletar produtor.");
-    return false;
+    return "error";
   }
 }
 

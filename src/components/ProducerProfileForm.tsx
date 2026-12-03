@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { saveProducer, type Producer } from "@/lib/producers";
+import { updateProducerProfile, type Producer, type ProfileChanges } from "@/lib/producers";
 import { cleanupCatalogImages, uploadProducerImage, validateImageFile } from "@/lib/storage";
 
 // Dados públicos do produtor (nome, local, história, foto). Usado pelo produtor na própria loja
@@ -18,6 +18,8 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState(producer);
+  // Valores como estavam no banco ao abrir: base para enviar só o que mudou
+  const [saved, setSaved] = useState(producer);
   const [image, setImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -28,27 +30,39 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
       toast({ title: "Informe o nome do produtor", variant: "destructive" });
       return;
     }
-    const previousImage = form.image;
+    const previousImage = saved.image || undefined;
     let uploadedImage: string | null = null;
     setSaving(true);
     try {
-      let updated: Producer;
+      const name = form.name.trim();
+      const changes: ProfileChanges = {};
+      if (name !== saved.name) changes.name = name;
+      if ((form.location || "") !== (saved.location || "")) changes.location = form.location || "";
+      if ((form.bio || "") !== (saved.bio || "")) changes.bio = form.bio || "";
       try {
         uploadedImage = image ? await uploadProducerImage(image, form.id) : null;
-        updated = { ...form, name: form.name.trim(), image: uploadedImage ?? form.image };
-        const success = await saveProducer(updated);
-        if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
-        if (!success) throw new Error("O banco recusou a alteração.");
       } catch (error) {
-        if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+        toast({ title: "Não foi possível enviar a foto", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+        return;
+      }
+      if (uploadedImage) changes.image = uploadedImage;
+
+      const result = await updateProducerProfile(form.id, changes, previousImage);
+      if (result !== "ok") {
+        if (uploadedImage) await cleanupCatalogImages([uploadedImage], { producerId: form.id });
         toast({
-          title: "Não foi possível salvar os dados do produtor",
-          description: error instanceof Error ? error.message : undefined,
+          title: result === "conflict" ? "Os dados deste produtor mudaram" : "Não foi possível salvar os dados do produtor",
+          description: result === "conflict"
+            ? "Outra pessoa alterou o cadastro enquanto você editava. Feche, abra de novo e refaça a alteração."
+            : result === "invalid-image" ? "Envie a imagem pelo painel. Links externos não são aceitos." : "Tente novamente.",
           variant: "destructive",
         });
         return;
       }
-      if (image && previousImage) await cleanupCatalogImages([previousImage]);
+      // A foto antiga só é apagada depois que o banco confirmou a troca, e só se for da pasta deste produtor
+      if (uploadedImage && previousImage) await cleanupCatalogImages([previousImage], { producerId: form.id });
+      const updated: Producer = { ...form, name, image: uploadedImage ?? saved.image };
+      setSaved(updated);
       setForm(updated);
       setImage(null);
       toast({ title: "Dados do produtor salvos" });

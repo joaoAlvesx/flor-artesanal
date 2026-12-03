@@ -105,6 +105,7 @@ const Admin = () => {
   const [creatingProducer, setCreatingProducer] = useState(false);
   const [editingProducer, setEditingProducer] = useState<Producer | null>(null);
   const [deletingProducerId, setDeletingProducerId] = useState<string | null>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const [pendingProductImages, setPendingProductImages] = useState<PendingImage[]>([]);
   const [originalProductImages, setOriginalProductImages] = useState<string[]>([]);
   const [producerCreateImage, setProducerCreateImage] = useState<File | null>(null);
@@ -417,13 +418,13 @@ const Admin = () => {
 
       const success = await saveProducts(product);
       if (success !== true) {
-        await cleanupCatalogImages(uploadedImages);
+        await cleanupCatalogImages(uploadedImages, { productId });
         if (success === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
         throw new Error("O banco recusou a alteração do produto.");
       }
 
       const removedImages = originalProductImages.filter((image) => !productForm.image.includes(image));
-      await cleanupCatalogImages(removedImages);
+      await cleanupCatalogImages(removedImages, { productId });
       if (currentUser) fetchData(currentUser.id, isSuperAdmin);
       toast({ title: editingProductId ? "Produto atualizado" : "Produto adicionado" });
       resetProductForm();
@@ -500,7 +501,7 @@ const Admin = () => {
             if (saved === "invalid-image") throw new Error("Envie a imagem pelo painel. Links externos não são aceitos.");
             if (!saved) throw new Error("A conta foi criada, mas a foto não pôde ser vinculada.");
           } catch (error) {
-            if (uploadedImage) await cleanupCatalogImages([uploadedImage]);
+            if (uploadedImage) await cleanupCatalogImages([uploadedImage], { producerId: res.producer.id });
             toast({
               title: "Conta criada sem foto",
               description: error instanceof Error ? error.message : "Envie a foto novamente depois.",
@@ -525,15 +526,18 @@ const Admin = () => {
     if (deletingProducerId) return;
     setDeletingProducerId(producer.id);
     try {
-      // O banco recusa (on delete restrict) se o produtor tiver produtos ou pedidos
-      const removed = await deleteProducer(producer.id);
-      if (removed) {
-        toast({ title: "Produtor excluído", description: producer.name });
+      const result = await deleteProducer(producer.id);
+      if (result === "ok" || result === "not-found") {
+        toast({ title: result === "ok" ? "Produtor excluído" : "Este produtor já tinha sido excluído", description: producer.name });
+        // A aba Expedição não pode continuar apontando para o produtor que saiu
+        if (selectedFulfillmentProducerId === producer.id) setSelectedFulfillmentProducerId("");
         if (currentUser) fetchData(currentUser.id, isSuperAdmin);
       } else {
         toast({
           title: "Não foi possível excluir o produtor",
-          description: "Produtores com produtos ou pedidos não podem ser excluídos. Exclua os produtos dele antes; se já houver pedidos, mantenha o cadastro e apenas edite os dados.",
+          description: result === "in-use"
+            ? "Ele tem produtos, pedidos ou envios vinculados. Exclua os produtos dele antes; se já houver pedidos, mantenha o cadastro e apenas edite os dados."
+            : "Verifique sua conexão e tente novamente.",
           variant: "destructive",
         });
       }
@@ -975,7 +979,8 @@ const Admin = () => {
           </TabsContent>
 
           {/* TAB 2: CONFIGURAÇÕES DA LOJA OU SUPER ADMIN */}
-          <TabsContent value="settings" className="space-y-8">
+          {/* Montada mesmo oculta: o rascunho (texto e foto escolhida) não se perde ao trocar de aba */}
+          <TabsContent value="settings" forceMount className="space-y-8 data-[state=inactive]:hidden">
             {isSuperAdmin ? (
               /* VISÃO DO SUPER ADMIN: CRIAR NOVAS CONTAS DE PRODUTORES */
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -1090,7 +1095,7 @@ const Admin = () => {
                           <p className="truncate text-xs text-muted-foreground">{p.location || "Sem local"}</p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Editar produtor ${p.name}`} onClick={() => setEditingProducer(p)}>
+                          <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Editar produtor ${p.name}`} onClick={(event) => { editTrigger.current = event.currentTarget; setEditingProducer(p); }}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <AlertDialog>
@@ -1103,12 +1108,12 @@ const Admin = () => {
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Excluir produtor?</AlertDialogTitle>
                                 <AlertDialogDescription className="break-words">
-                                  “{p.name}” e a foto dele serão removidos da loja. Produtores com produtos ou pedidos não podem ser excluídos.
+                                  “{p.name}” será removido da loja, junto com a foto e os dados de expedição (contato, endereço de origem e instruções). Produtores com produtos ou pedidos não podem ser excluídos.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleProducerDelete(p)}>
+                                <AlertDialogCancel className="min-h-11">Cancelar</AlertDialogCancel>
+                                <AlertDialogAction className={`${buttonVariants({ variant: "destructive" })} min-h-11`} onClick={() => handleProducerDelete(p)}>
                                   Excluir
                                 </AlertDialogAction>
                               </AlertDialogFooter>
@@ -1118,7 +1123,7 @@ const Admin = () => {
                       </div>
                     ))}
                     <Sheet open={editingProducer !== null} onOpenChange={(open) => { if (!open) setEditingProducer(null); }}>
-                      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+                      <SheetContent className="w-full overflow-y-auto sm:max-w-md" onCloseAutoFocus={(event) => { event.preventDefault(); editTrigger.current?.focus(); }}>
                         <SheetHeader>
                           <SheetTitle className="font-artisan">Editar produtor</SheetTitle>
                           <SheetDescription>Corrija os dados públicos do produtor. O endereço da página dele não muda.</SheetDescription>
@@ -1130,8 +1135,9 @@ const Admin = () => {
                               producer={editingProducer}
                               idPrefix="edit-producer"
                               submitLabel="Salvar alterações"
-                              onSaved={() => {
-                                setEditingProducer(null);
+                              onSaved={(updated) => {
+                                // Só fecha se ainda for este produtor (o admin pode ter aberto outro enquanto salvava)
+                                setEditingProducer((open) => (open?.id === updated.id ? null : open));
                                 if (currentUser) fetchData(currentUser.id, isSuperAdmin);
                               }}
                             />

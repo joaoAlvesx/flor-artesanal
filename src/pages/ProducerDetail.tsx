@@ -15,7 +15,8 @@ const ProducerDetail = () => {
   const { slug } = useParams<{ slug: string }>();
 
   const [producer, setProducer] = useState<Producer | null>(null);
-  useDocumentTitle(producer?.name ?? "Produtor");
+  // Título só do produtor já carregado para este slug (ao trocar de A para B, não mostra A)
+  useDocumentTitle(producer && producer.slug === slug ? producer.name : "Produtor");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -48,8 +49,8 @@ const ProducerDetail = () => {
         <h2 className="font-artisan text-2xl font-bold">Não foi possível carregar este produtor</h2>
         <p className="text-muted-foreground">Verifique sua conexão e tente de novo.</p>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
-          <Button asChild variant="outline"><Link to="/produtores">Ver produtores</Link></Button>
+          <Button className="min-h-11" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
+          <Button asChild variant="outline" className="min-h-11"><Link to="/produtores">Ver produtores</Link></Button>
         </div>
       </div>
     );
