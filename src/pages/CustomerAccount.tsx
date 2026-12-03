@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import CustomerAccountNavigation from "@/components/CustomerAccountNavigation";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -158,12 +159,12 @@ export default function CustomerAccount() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto max-w-6xl px-4 py-6 md:py-10">
         <CustomerAccountNavigation active="account" />
         {loading ? (
-          <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary" /></div>
+          <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+          <div className="grid gap-4 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
             <Card>
               <CardHeader>
                 <CardTitle className="font-artisan">Dados pessoais</CardTitle>
@@ -175,13 +176,13 @@ export default function CustomerAccount() {
                   <div className="space-y-2"><Label htmlFor="account-email">E-mail</Label><Input id="account-email" type="email" value={email} disabled /><p className="text-xs text-muted-foreground">O e-mail é controlado pela autenticação da conta.</p></div>
                   <div className="space-y-2"><Label htmlFor="account-phone">Telefone</Label><Input aria-describedby="account-phone-error" id="account-phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /><span id="account-phone-error" className="text-sm text-destructive">{phone && !isValidPhone(phone) ? "Informe um telefone com DDD." : ""}</span></div>
                   <div className="space-y-2"><Label htmlFor="account-tax-id">CPF ou CNPJ</Label><Input aria-describedby="account-tax-id-error" id="account-tax-id" inputMode="numeric" value={taxId} onChange={(event) => setTaxId(event.target.value)} /><span id="account-tax-id-error" className="text-sm text-destructive">{taxId && !isValidTaxId(taxId) ? "Informe um CPF ou CNPJ válido." : ""}</span></div>
-                  <Button type="submit" disabled={savingProfile}>{savingProfile ? <LoaderCircle className="animate-spin" /> : <Check />} Salvar dados</Button>
+                  <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={savingProfile}>{savingProfile ? <LoaderCircle className="animate-spin" /> : <Check />} Salvar dados</Button>
                 </form>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="flex-row items-start justify-between space-y-0">
+              <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
                 <div className="space-y-1.5">
                   <CardTitle className="font-artisan">Endereços</CardTitle>
                   <CardDescription>Cadastre os locais que poderão receber seus pedidos.</CardDescription>
@@ -190,7 +191,7 @@ export default function CustomerAccount() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {addressForm && (
-                  <form onSubmit={handleAddressSubmit} className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                  <form onSubmit={handleAddressSubmit} className="space-y-4 rounded-lg border bg-muted/40 p-4">
                     <div className="flex items-center justify-between"><h3 className="font-medium">{addressForm.id ? "Editar endereço" : "Novo endereço"}</h3><Button type="button" size="icon" variant="ghost" onClick={() => setAddressForm(null)} aria-label="Cancelar"><X /></Button></div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-2"><Label htmlFor="address-label">Identificação *</Label><Input id="address-label" value={addressForm.label} onChange={(event) => setAddressForm({ ...addressForm, label: event.target.value })} placeholder="Casa, Trabalho…" required /></div>
@@ -206,10 +207,10 @@ export default function CustomerAccount() {
                       <div className="space-y-2"><Label htmlFor="address-complement">Complemento</Label><Input id="address-complement" autoComplete="address-line2" value={addressForm.complement ?? ""} onChange={(event) => setAddressForm({ ...addressForm, complement: event.target.value })} /></div>
                       <div className="space-y-2"><Label htmlFor="address-neighborhood">Bairro *</Label><Input id="address-neighborhood" value={addressForm.neighborhood} onChange={(event) => setAddressForm({ ...addressForm, neighborhood: event.target.value })} required /></div>
                       <div className="space-y-2"><Label htmlFor="address-city">Cidade *</Label><Input id="address-city" autoComplete="address-level2" value={addressForm.city} onChange={(event) => setAddressForm({ ...addressForm, city: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-10 w-full rounded-md border border-input bg-background px-3" value={addressForm.state} onChange={event => setAddressForm({ ...addressForm, state: event.target.value })} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
+                      <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-10 md:text-sm" value={addressForm.state} onChange={event => setAddressForm({ ...addressForm, state: event.target.value })} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
                     </div>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={addressForm.is_default} onChange={(event) => setAddressForm({ ...addressForm, is_default: event.target.checked })} /> Usar como endereço principal</label>
-                    <Button type="submit" disabled={savingAddress}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button>
+                    <div className="flex items-center gap-2"><Checkbox id="address-default" className="h-5 w-5" checked={addressForm.is_default} onCheckedChange={(checked) => setAddressForm({ ...addressForm, is_default: checked === true })} /><Label htmlFor="address-default" className="font-normal">Usar como endereço principal</Label></div>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
                   </form>
                 )}
 
@@ -218,7 +219,7 @@ export default function CustomerAccount() {
                 ) : (
                   addresses.map((address) => (
                     <div key={address.id} className="flex gap-3 rounded-lg border p-4">
-                      <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                      <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary-text" />
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap items-center gap-2"><h3 className="font-medium">{address.label}</h3>{address.is_default && <Badge><Star className="mr-1 h-3 w-3" />Principal</Badge>}</div>
                         <p className="text-sm text-muted-foreground">{address.recipient_name}</p>
@@ -226,9 +227,9 @@ export default function CustomerAccount() {
                         <p className="text-sm text-muted-foreground">{address.neighborhood}, {address.city}/{address.state} — CEP {address.postal_code}</p>
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">
-                        {!address.is_default && <Button size="icon" variant="ghost" onClick={() => makeDefault(address)} title="Tornar principal"><Star /></Button>}
-                        <Button size="icon" variant="ghost" onClick={() => editAddress(address)} title="Editar"><Pencil /></Button>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeAddress(address)} title="Remover"><Trash2 /></Button>
+                        {!address.is_default && <Button size="icon" variant="ghost" onClick={() => makeDefault(address)} title="Tornar principal" aria-label={`Tornar ${address.label} o endereço principal`}><Star /></Button>}
+                        <Button size="icon" variant="ghost" onClick={() => editAddress(address)} title="Editar" aria-label={`Editar ${address.label}`}><Pencil /></Button>
+                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeAddress(address)} title="Remover" aria-label={`Remover ${address.label}`}><Trash2 /></Button>
                       </div>
                     </div>
                   ))

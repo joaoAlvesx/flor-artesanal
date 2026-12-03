@@ -50,7 +50,7 @@ export default function AccountPrivacy() {
   return (
     <Card className="lg:col-span-2">
       <CardHeader><CardTitle className="font-artisan">Privacidade e dados</CardTitle></CardHeader>
-      <CardContent className="flex flex-wrap gap-3">
+      <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Button variant="outline" disabled={!!busy} onClick={() => perform("export")}>
           {busy === "export" ? "Preparando arquivo…" : "Baixar meus dados (JSON)"}
         </Button>

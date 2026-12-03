@@ -15,6 +15,7 @@ import {
   jsonObject,
   loadCustomerOrder,
   ORDER_STATUS_LABELS,
+  orderStatusVariant,
   type CustomerOrder,
   type CustomerOrderItem,
 } from "@/lib/customer";
@@ -28,13 +29,6 @@ function firstImage(value: Json | undefined): string | null {
   if (!Array.isArray(value)) return null;
   const image = value.find((entry) => typeof entry === "string");
   return typeof image === "string" ? image : null;
-}
-
-function statusVariant(status: CustomerOrder["status"]): "default" | "secondary" | "destructive" | "outline" {
-  if (status === "paid") return "default";
-  if (status === "payment_failed" || status === "cancelled") return "destructive";
-  if (status === "awaiting_payment") return "secondary";
-  return "outline";
 }
 
 export default function CustomerOrderDetail() {
@@ -63,12 +57,12 @@ export default function CustomerOrderDetail() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto max-w-6xl px-4 py-6 md:py-10">
         <CustomerAccountNavigation active="orders" />
-        <div className="mx-auto max-w-4xl">
+        <div className="max-w-4xl">
           <Button asChild variant="ghost" className="mb-4 -ml-4"><Link to="/minha-conta/pedidos"><ArrowLeft /> Voltar aos pedidos</Link></Button>
           {loading ? (
-            <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary" /></div>
+            <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
           ) : errorMessage || !order ? (
             <Alert variant="destructive"><PackageOpen className="h-4 w-4" /><AlertDescription>{errorMessage || "Pedido não encontrado."}</AlertDescription></Alert>
           ) : (
@@ -78,11 +72,11 @@ export default function CustomerOrderDetail() {
                   <h2 className="font-artisan text-3xl font-semibold">Pedido #{order.order_number}</h2>
                   <p className="text-sm text-muted-foreground">Realizado em {formatDateTime(order.created_at)}</p>
                 </div>
-                <Badge variant={statusVariant(order.status)} className="w-fit px-3 py-1">{ORDER_STATUS_LABELS[order.status]}</Badge>
+                <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
 
               <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><ReceiptText className="text-primary" /> Produtos</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><ReceiptText className="text-primary-text" /> Produtos</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   {items.map((item) => {
                     const snapshot = jsonObject(item.product_snapshot);
@@ -95,7 +89,7 @@ export default function CustomerOrderDetail() {
                       </div>
                     );
                   })}
-                  <div className="ml-auto max-w-sm space-y-2 border-t pt-4 text-sm">
+                  <div className="space-y-2 border-t pt-4 text-sm sm:ml-auto sm:max-w-sm">
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Subtotal</span><span>{formatCents(order.subtotal_amount_cents)}</span></div>
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Frete</span><span>{formatCents(order.shipping_amount_cents)}</span></div>
                     {order.discount_amount_cents > 0 && <div className="flex justify-between gap-8"><span className="text-muted-foreground">Desconto</span><span>− {formatCents(order.discount_amount_cents)}</span></div>}
@@ -105,7 +99,7 @@ export default function CustomerOrderDetail() {
               </Card>
 
               <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="text-primary" /> Endereço de entrega</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="text-primary-text" /> Endereço de entrega</CardTitle></CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   {address.street ? (
                     <>

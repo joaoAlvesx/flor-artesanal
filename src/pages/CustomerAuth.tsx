@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import AuthCardLayout from "@/components/AuthCardLayout";
+import PasswordInput from "@/components/PasswordInput";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/context/useAuth";
+import { cn } from "@/lib/utils";
 import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
 import { LEGAL } from "@/lib/legal";
@@ -114,6 +116,24 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
       description={isSignup ? "Cadastre-se para salvar endereços e acompanhar pedidos." : "Acesse seus endereços e pedidos."}
     >
       <div className="space-y-5">
+        {/* Alternância Entrar/Criar conta; mantém o ?redirect= para voltar ao checkout depois */}
+        <nav aria-label="Entrar ou criar conta" className="grid grid-cols-2 rounded-lg bg-muted p-1">
+          {([["login", "/entrar", "Entrar"], ["signup", "/cadastro", "Criar conta"]] as const).map(([value, path, label]) => (
+            <Link
+              key={value}
+              to={{ pathname: path, search: searchParams.toString() }}
+              replace
+              aria-current={mode === value ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center justify-center rounded-md text-sm font-medium transition-colors",
+                mode === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+
         {errorMessage && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
@@ -121,7 +141,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           </Alert>
         )}
 
-        <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={submitting}>
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={handleGoogleSignIn} disabled={submitting}>
           <span className="text-base font-bold">G</span> Continuar com Google
         </Button>
 
@@ -140,16 +160,15 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           )}
           <div className="space-y-2">
             <Label htmlFor="customer-email">E-mail</Label>
-            <Input id="customer-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <Input id="customer-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="customer-password">Senha</Label>
-              {!isSignup && <Link to="/recuperar-senha" className="text-xs text-primary-text hover:underline">Esqueci minha senha</Link>}
+              {!isSignup && <Link to="/recuperar-senha" className="py-1 text-sm text-primary-text hover:underline">Esqueci minha senha</Link>}
             </div>
-            <Input
+            <PasswordInput
               id="customer-password"
-              type="password"
               autoComplete={isSignup ? "new-password" : "current-password"}
               minLength={isSignup ? 10 : undefined}
               value={password}
@@ -162,7 +181,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
             <div className="flex items-start gap-2">
               <Checkbox
                 id="accept-terms"
-                className="mt-0.5"
+                className="mt-0.5 h-5 w-5"
                 checked={termsAccepted}
                 onCheckedChange={(checked) => setTermsAccepted(checked === true)}
                 aria-required="true"
@@ -175,18 +194,12 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
             </div>
           )}
           <TurnstileWidget ref={widget} onToken={setCaptchaToken} />
-          <Button type="submit" className="w-full" disabled={!captchaToken || submitting || sessionLoading || (isSignup && !termsAccepted)}>
+          <Button type="submit" size="lg" className="w-full" disabled={!captchaToken || submitting || sessionLoading || (isSignup && !termsAccepted)}>
             {submitting && <LoaderCircle className="animate-spin" />}
             {isSignup ? "Criar conta" : "Entrar com e-mail"}
           </Button>
         </form>
 
-        <p className="text-center text-sm text-muted-foreground">
-          {isSignup ? "Já possui uma conta?" : "Ainda não possui uma conta?"}{" "}
-          <Link to={isSignup ? "/entrar" : "/cadastro"} className="font-medium text-primary-text hover:underline">
-            {isSignup ? "Entrar" : "Criar conta"}
-          </Link>
-        </p>
       </div>
     </AuthCardLayout>
   );

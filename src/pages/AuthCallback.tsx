@@ -71,7 +71,7 @@ export default function AuthCallback() {
         </div>
       ) : (
         <div className="flex items-center justify-center gap-3 py-8 text-muted-foreground">
-          <LoaderCircle className="h-6 w-6 animate-spin text-primary" /> Aguarde um instante…
+          <LoaderCircle className="h-6 w-6 animate-spin text-primary-text" /> Aguarde um instante…
         </div>
       )}
     </AuthCardLayout>

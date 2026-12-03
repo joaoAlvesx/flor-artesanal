@@ -183,6 +183,13 @@ export const ORDER_STATUS_LABELS: Record<CustomerOrder["status"], string> = {
   refunded: "Reembolsado",
 };
 
+export function orderStatusVariant(status: CustomerOrder["status"]): "default" | "secondary" | "destructive" | "outline" {
+  if (status === "paid") return "default";
+  if (status === "payment_failed" || status === "cancelled") return "destructive";
+  if (status === "awaiting_payment") return "secondary";
+  return "outline";
+}
+
 export function formatCents(value: number): string {
   return (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
