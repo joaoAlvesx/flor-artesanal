@@ -48,6 +48,7 @@ export default function PrivacyPolicy() {
           <li>Cada produtor recebe nome, telefone e endereço do comprador para entregar apenas os pedidos pagos que lhe correspondem.</li>
           <li>O Supabase mantém o banco de dados, a autenticação e os arquivos.</li>
           <li>A Vercel hospeda o site e processa os acessos às páginas.</li>
+          <li>O ViaCEP recebe o CEP digitado no cadastro de endereço para preencher rua, bairro, cidade e estado automaticamente.</li>
           <li>A Cloudflare (Turnstile) verifica, no login, no cadastro e na recuperação de senha, se o acesso é de uma pessoa. Para isso, analisa sinais técnicos do navegador, como o IP.</li>
           <li>O Google participa da autenticação quando você escolhe entrar com sua conta Google.</li>
           <li>O Resend envia e-mails transacionais, como avisos sobre sua compra.</li>
