@@ -1,3 +1,5 @@
+import { ownedImagePath, type ImageOwner } from "./imagePath.ts";
+export type { ImageOwner };
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "catalog-images";
@@ -76,7 +78,7 @@ export async function uploadProductImages(
     return uploaded;
   } catch (error) {
     try {
-      await deleteCatalogImages(uploaded);
+      await deleteCatalogImages(uploaded, { productId });
     } catch (cleanupError) {
       console.error("Não foi possível limpar uploads parciais.");
     }
@@ -88,16 +90,18 @@ export function uploadProducerImage(file: File, producerId: string): Promise<str
   return uploadImage(file, `producers/${producerId}/${crypto.randomUUID()}.webp`);
 }
 
-function storagePathFromPublicUrl(url: string): string | null {
-  const marker = `/storage/v1/object/public/${BUCKET}/`;
-  const markerIndex = url.indexOf(marker);
-  if (markerIndex < 0) return null;
-  return decodeURIComponent(url.slice(markerIndex + marker.length).split("?")[0]);
-}
-
-export async function deleteCatalogImages(urls: string[]): Promise<void> {
-  const paths = urls.map(storagePathFromPublicUrl).filter((path): path is string => Boolean(path));
+export async function deleteCatalogImages(urls: string[], owner: ImageOwner): Promise<void> {
+  const paths = urls.map((url) => ownedImagePath(url, owner)).filter((path): path is string => Boolean(path));
   if (!paths.length) return;
   const { error } = await supabase.storage.from(BUCKET).remove(paths);
   if (error) throw error;
+}
+
+// Limpeza de imagens que não podem bloquear a operação principal (ex.: foto antiga após trocar)
+export async function cleanupCatalogImages(urls: string[], owner: ImageOwner): Promise<void> {
+  try {
+    await deleteCatalogImages(urls, owner);
+  } catch {
+    console.error("Não foi possível remover imagens antigas do Storage.");
+  }
 }
