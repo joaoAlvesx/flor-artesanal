@@ -119,12 +119,17 @@ const Admin = () => {
   
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
 
+  // Só a recarga mais recente aplica o resultado: uma antiga que termine depois não traz de volta um produtor excluído
+  const fetchRequest = useRef(0);
   const fetchData = useCallback(async (userId: string, isSuper: boolean) => {
+    const request = ++fetchRequest.current;
+    const latest = () => request === fetchRequest.current;
     if (isSuper) {
       const [allProducts, allProducers] = await Promise.all([
         loadProducts(),
         loadProducers(),
       ]);
+      if (!latest()) return;
       setProducts(allProducts);
       setProducers(allProducers);
     } else {
@@ -132,8 +137,8 @@ const Admin = () => {
       const myStore = await loadProducerByUserId(userId);
       if (myStore) {
         const myProducts = await loadProducts(myStore.id);
-        setProducts(myProducts);
-      } else {
+        if (latest()) setProducts(myProducts);
+      } else if (latest()) {
         setProducts([]);
       }
     }
@@ -144,7 +149,10 @@ const Admin = () => {
     ? (producers.some((p) => p.id === selectedFulfillmentProducerId) ? selectedFulfillmentProducerId : producers[0]?.id)
     : currentProducer?.id;
   // O formulário só vale para o produtor em foco; enquanto o de outro carrega, não aparece nem é enviado
-  const activeFulfillmentForm = fulfillmentForm?.producerId === fulfillmentProducerId ? fulfillmentForm : null;
+  // nem enquanto esse produtor está sendo excluído
+  const activeFulfillmentForm = fulfillmentForm?.producerId === fulfillmentProducerId && fulfillmentProducerId !== deletingProducerId
+    ? fulfillmentForm
+    : null;
 
   useEffect(() => {
     const producerId = fulfillmentProducerId;
