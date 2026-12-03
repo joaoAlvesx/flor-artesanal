@@ -55,7 +55,7 @@ export default function CustomerOrders() {
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Não foi possível carregar seus pedidos</AlertTitle>
               <AlertDescription className="space-y-3">
-                <p>Seus pedidos estão salvos. Verifique sua conexão e tente de novo.</p>
+                <p>Não conseguimos consultar seus pedidos agora. Verifique sua conexão e tente de novo.</p>
                 <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
               </AlertDescription>
             </Alert>

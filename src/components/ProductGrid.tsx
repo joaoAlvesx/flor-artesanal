@@ -8,7 +8,7 @@ import { matches } from "@/lib/search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ProductCard from "@/components/ProductCard";
-import { loadCatalogProducts, type CatalogProduct } from "@/lib/products";
+import { fetchCatalogProducts, type CatalogProduct } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
 
 // limit: na página inicial mostra só uma vitrine (novidades primeiro) e um link para /produtos.
@@ -20,13 +20,23 @@ const ProductGrid = ({ limit }: { limit?: number }) => {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [producers, setProducers] = useState<Producer[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
-      const [dataProducts, dataProducers] = await Promise.all([loadCatalogProducts(), loadCatalogProducers()]);
-      setProducts(dataProducts);
-      setProducers(dataProducers);
-      setLoaded(true);
+      try {
+        const [dataProducts, dataProducers] = await Promise.all([fetchCatalogProducts(), loadCatalogProducers()]);
+        if (!active) return;
+        setProducts(dataProducts);
+        setProducers(dataProducers);
+        setFailed(false);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoaded(true);
+      }
     };
     fetchData();
 
@@ -34,11 +44,12 @@ const ProductGrid = ({ limit }: { limit?: number }) => {
     window.addEventListener("producers:updated", fetchData);
     window.addEventListener("storage", fetchData);
     return () => {
+      active = false;
       window.removeEventListener("products:updated", fetchData);
       window.removeEventListener("producers:updated", fetchData);
       window.removeEventListener("storage", fetchData);
     };
-  }, []);
+  }, [attempt]);
 
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const shown = limit
@@ -81,6 +92,11 @@ const ProductGrid = ({ limit }: { limit?: number }) => {
                 </div>
               </div>
             ))}
+          </div>
+        ) : failed && products.length === 0 ? (
+          <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-xl border border-border bg-card/40 py-10 text-center">
+            <p className="text-base text-muted-foreground">Não conseguimos carregar os produtos agora.</p>
+            <Button variant="outline" onClick={() => { setLoaded(false); setAttempt((n) => n + 1); }}>Tentar novamente</Button>
           </div>
         ) : products.length === 0 ? (
           <div className="mx-auto max-w-lg rounded-xl border border-border bg-card/40 py-12 text-center">

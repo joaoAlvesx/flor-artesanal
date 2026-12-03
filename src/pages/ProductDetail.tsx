@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useAddToCart } from "@/hooks/useAddToCart";
 import { useWishlist } from "@/context/useWishlist";
+import { useCart } from "@/context/useCart";
 import { formatPrice, loadCatalogProducts, type CatalogProduct } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
 import { isPurchasable } from "@/lib/productAvailability";
@@ -40,6 +41,7 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const addProduct = useAddToCart();
+  const { count: cartCount, openCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [state, setState] = useState<State>({ status: "loading" });
   const [imgIdx, setImgIdx] = useState(0);
@@ -215,6 +217,13 @@ const ProductDetail = () => {
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-4 border-t border-border bg-background/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         {price}
         {addButton}
+        {/* A BottomNav some nesta rota: o carrinho precisa continuar alcançável depois que o aviso fecha */}
+        {cartCount > 0 && (
+          <Button variant="outline" size="icon" className="relative h-12 w-12 shrink-0" onClick={openCart} aria-label={`Abrir carrinho (${cartCount} ${cartCount === 1 ? "item" : "itens"})`}>
+            <ShoppingCart className="h-5 w-5" />
+            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">{cartCount}</span>
+          </Button>
+        )}
       </div>
 
       <div className="hidden md:block"><Footer /></div>

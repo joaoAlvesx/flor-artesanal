@@ -45,7 +45,9 @@ import {
 import {
   formatCents,
   loadCustomerAddresses,
+  loadCustomerOrder,
   loadCustomerProfile,
+  type CustomerOrderItem,
   type CustomerAddress,
   type CustomerProfile,
 } from "@/lib/customer";
@@ -96,6 +98,12 @@ function paymentMessage(result: PaymentResult): { title: string; description: st
   if (result.orderStatus === "refunded") {
     return { title: "Pagamento estornado", description: "O estoque mudou e o valor foi devolvido automaticamente.", variant: "destructive" };
   }
+  if (result.orderStatus === "cancelled") {
+    return { title: "Pagamento cancelado", description: "Este pedido foi cancelado. Refaça o checkout para comprar novamente.", variant: "destructive" };
+  }
+  if (result.orderStatus === "expired") {
+    return { title: "A reserva expirou", description: "Os produtos voltaram ao estoque. Refaça o checkout para comprar novamente.", variant: "destructive" };
+  }
   if (result.orderStatus === "payment_failed") {
     return { title: "Pagamento não aprovado", description: "Confira os dados ou tente outra forma de pagamento.", variant: "destructive" };
   }
@@ -109,6 +117,12 @@ export default function Checkout() {
   const checkoutKey = useRef(crypto.randomUUID());
   const pixKey = useRef(crypto.randomUUID());
   const cardInFlight = useRef(false);
+  // O aceite dos termos é assíncrono: só retoma a reserva se a pessoa ainda estiver no checkout
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
   const clearedOrder = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,6 +137,8 @@ export default function Checkout() {
   const [selections, setSelections] = useState<Record<string, number>>({});
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [payment, setPayment] = useState<PaymentResult | null>(null);
+  // Itens do pedido reservado (o carrinho pode mudar depois da reserva)
+  const [orderItems, setOrderItems] = useState<CustomerOrderItem[] | null>(null);
   const paymentAttemptId = payment?.paymentAttemptId;
   const paymentOrderStatus = payment?.orderStatus;
 
@@ -156,6 +172,17 @@ export default function Checkout() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [loadAttempt]);
+
+  const reservedOrderId = session?.order.id;
+  useEffect(() => {
+    setOrderItems(null);
+    if (!reservedOrderId) return;
+    let active = true;
+    loadCustomerOrder(reservedOrderId)
+      .then(({ items: reserved }) => { if (active) setOrderItems(reserved); })
+      .catch(() => undefined); // sem os itens, o resumo mostra só os totais do pedido
+    return () => { active = false; };
+  }, [reservedOrderId]);
 
   useEffect(() => {
     if (!session?.publicKey) return;
@@ -346,7 +373,9 @@ export default function Checkout() {
 
   const summary = (
     <div className="space-y-4">
-      {!finished && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
+      {session
+        ? orderItems && orderItems.length > 0 && <div className="space-y-3">{orderItems.map((item) => <div key={item.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product_name}</span><span className="shrink-0">{formatCents(item.line_total_cents ?? item.unit_price_cents * item.quantity)}</span></div>)}</div>
+        : items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
       <div className="space-y-2 border-t pt-4 text-sm">
         <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? itemsCents)}</span></div>
         <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
@@ -372,7 +401,13 @@ export default function Checkout() {
           <h1 className="font-artisan text-3xl font-bold sm:text-4xl">Finalizar pedido</h1>
         </div>
 
-        {!session && catalogState === "error" ? (
+        {loadFailed ? (
+          <Alert variant="destructive" className="mx-auto max-w-2xl">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Não foi possível carregar seus dados</AlertTitle>
+            <AlertDescription className="space-y-3"><p>Verifique sua conexão e tente de novo.</p><Button variant="outline" onClick={() => setLoadAttempt((n) => n + 1)}>Tentar novamente</Button></AlertDescription>
+          </Alert>
+        ) : !session && catalogState === "error" ? (
           <Alert><AlertTitle>Não foi possível atualizar seu carrinho</AlertTitle>
             <AlertDescription><Button variant="outline" onClick={refreshCart}>Tentar novamente</Button></AlertDescription>
           </Alert>
@@ -381,12 +416,6 @@ export default function Checkout() {
             <CardHeader><CardTitle>Seu carrinho está vazio</CardTitle><CardDescription>Escolha seus produtos antes de iniciar o checkout.</CardDescription></CardHeader>
             <CardContent><Button asChild><Link to="/produtos">Ver produtos</Link></Button></CardContent>
           </Card>
-        ) : loadFailed ? (
-          <Alert variant="destructive" className="mx-auto max-w-2xl">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Não foi possível carregar seus dados</AlertTitle>
-            <AlertDescription className="space-y-3"><p>Verifique sua conexão e tente de novo. Seu carrinho continua salvo.</p><Button variant="outline" onClick={() => setLoadAttempt((n) => n + 1)}>Tentar novamente</Button></AlertDescription>
-          </Alert>
         ) : !profileIsComplete(profile) ? (
           <Alert variant="destructive" className="mx-auto max-w-2xl">
             <AlertCircle className="h-4 w-4" />
@@ -496,7 +525,7 @@ export default function Checkout() {
                         <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertTitle>Pagamento não aprovado</AlertTitle><AlertDescription>Você pode tentar novamente com outro cartão enquanto a reserva estiver ativa.</AlertDescription></Alert>
                       )}
                       <Tabs defaultValue={payment?.payment.challengeUrl ? "card" : "pix"}>
-                        <TabsList className="grid h-12 w-full grid-cols-2"><TabsTrigger value="pix" className="h-10">Pix</TabsTrigger><TabsTrigger value="card" className="h-10">Cartão</TabsTrigger></TabsList>
+                        <TabsList className="grid h-auto w-full grid-cols-2 p-1"><TabsTrigger value="pix" className="h-11">Pix</TabsTrigger><TabsTrigger value="card" className="h-11">Cartão</TabsTrigger></TabsList>
                         <TabsContent value="pix" className="pt-4">
                           {payment?.payment.paymentMethod === "pix" && payment.payment.qrCode ? (
                             <div className="space-y-4 text-center">
@@ -576,6 +605,7 @@ export default function Checkout() {
         onCancel={() => setTermsDialogOpen(false)}
         onAccepted={() => {
           setTermsDialogOpen(false);
+          if (!mounted.current) return;
           toast({ title: "Aceite registrado", description: "Reservando seu pedido…" });
           void confirmCheckout();
         }}

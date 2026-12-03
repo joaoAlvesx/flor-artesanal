@@ -1,6 +1,6 @@
 import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { AlertCircle, Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import Header from "@/components/Header";
@@ -71,7 +71,14 @@ export default function CustomerAccount() {
   };
 
   // Ações em endereços recarregam só a lista, para não sobrescrever edições não salvas em "Dados pessoais"
-  const refreshAddresses = async () => setAddresses(await loadCustomerAddresses());
+  const addressRequest = useRef(0);
+  const refreshAddresses = async () => {
+    const request = ++addressRequest.current;
+    const next = await loadCustomerAddresses();
+    if (request === addressRequest.current) setAddresses(next);
+  };
+  // Uma ação de endereço por vez (remover/tornar principal), para não intercalar gravações
+  const [addressBusy, setAddressBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -139,16 +146,22 @@ export default function CustomerAccount() {
   });
 
   const removeAddress = async (address: CustomerAddress) => {
+    if (addressBusy) return;
+    setAddressBusy(true);
     try {
       await deleteCustomerAddress(address);
       await refreshAddresses();
       toast({ title: "Endereço removido" });
     } catch (error) {
       toast({ title: "Não foi possível remover", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setAddressBusy(false);
     }
   };
 
   const makeDefault = async (address: CustomerAddress) => {
+    if (addressBusy) return;
+    setAddressBusy(true);
     try {
       await saveCustomerAddress({
         id: address.id,
@@ -168,6 +181,8 @@ export default function CustomerAccount() {
       toast({ title: "Endereço principal atualizado" });
     } catch (error) {
       toast({ title: "Não foi possível alterar", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setAddressBusy(false);
     }
   };
 
@@ -183,7 +198,7 @@ export default function CustomerAccount() {
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Não foi possível carregar sua conta</AlertTitle>
             <AlertDescription className="space-y-3">
-              <p>Seus dados e endereços continuam salvos. Verifique sua conexão e tente de novo.</p>
+              <p>Não conseguimos consultar seus dados agora. Verifique sua conexão e tente de novo.</p>
               <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</Button>
             </AlertDescription>
           </Alert>
@@ -234,7 +249,7 @@ export default function CustomerAccount() {
                       <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-10 md:text-sm" value={addressForm.state} onChange={event => setAddressForm({ ...addressForm, state: event.target.value })} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
                     </div>
                     <div className="flex items-center gap-2"><Checkbox id="address-default" className="h-5 w-5" checked={addressForm.is_default} onCheckedChange={(checked) => setAddressForm({ ...addressForm, is_default: checked === true })} /><Label htmlFor="address-default" className="font-normal">Usar como endereço principal</Label></div>
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress || addressBusy}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
                   </form>
                 )}
 
@@ -251,9 +266,9 @@ export default function CustomerAccount() {
                         <p className="text-sm text-muted-foreground">{address.neighborhood}, {address.city}/{address.state} — CEP {address.postal_code}</p>
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">
-                        {!address.is_default && <Button size="icon" variant="ghost" onClick={() => makeDefault(address)} title="Tornar principal" aria-label={`Tornar ${address.label} o endereço principal`}><Star /></Button>}
-                        <Button size="icon" variant="ghost" onClick={() => editAddress(address)} title="Editar" aria-label={`Editar ${address.label}`}><Pencil /></Button>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => setAddressToRemove(address)} title="Remover" aria-label={`Remover ${address.label}`}><Trash2 /></Button>
+                        {!address.is_default && <Button size="icon" variant="ghost" disabled={addressBusy || savingAddress} onClick={() => makeDefault(address)} title="Tornar principal" aria-label={`Tornar ${address.label} o endereço principal`}><Star /></Button>}
+                        <Button size="icon" variant="ghost" disabled={addressBusy || savingAddress} onClick={() => editAddress(address)} title="Editar" aria-label={`Editar ${address.label}`}><Pencil /></Button>
+                        <Button size="icon" variant="ghost" className="text-destructive" disabled={addressBusy || savingAddress} onClick={() => setAddressToRemove(address)} title="Remover" aria-label={`Remover ${address.label}`}><Trash2 /></Button>
                       </div>
                     </div>
                   ))

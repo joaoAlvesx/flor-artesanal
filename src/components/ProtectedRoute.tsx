@@ -40,7 +40,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   if (loading) return <Loading />;
 
   if (!user) {
-    const redirect = `${location.pathname}${location.search}`;
+    const redirect = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to={`/entrar?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 

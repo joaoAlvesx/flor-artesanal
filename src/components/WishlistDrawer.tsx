@@ -5,6 +5,7 @@ import { Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { useWishlist } from "@/context/useWishlist";
 import { useCart } from "@/context/useCart";
 import { formatPrice } from "@/lib/products";
+import { isPurchasable } from "@/lib/productAvailability";
 import { useToast } from "@/hooks/use-toast";
 import type { Product as WishlistProduct } from "@/context/useWishlist";
 import type { CatalogProduct } from "@/lib/products";
@@ -14,16 +15,17 @@ const WishlistDrawer = () => {
   const { addItem, openCart } = useCart();
   const { toast } = useToast();
 
-  const handleAddToCart = (product: WishlistProduct) => {
-    const catalogProduct: CatalogProduct = {
+  const toCatalogProduct = (product: WishlistProduct): CatalogProduct => ({
       ...product,
       image: Array.isArray(product.image) ? product.image : product.image ? [product.image] : [],
       category: product.category ?? "",
       description: product.description ?? "",
       inStock: product.inStock ?? false,
       checkoutStatus: product.checkoutStatus ?? "draft",
-    };
-    addItem(catalogProduct);
+  });
+
+  const handleAddToCart = (product: WishlistProduct) => {
+    addItem(toCatalogProduct(product));
     toast({ title: "Adicionado ao carrinho", description: product.name });
     // Troca de gaveta em vez de empilhar duas
     closeWishlist();
@@ -58,10 +60,15 @@ const WishlistDrawer = () => {
                   <h4 className="truncate text-sm font-medium">{product.name}</h4>
                   <p className="font-semibold text-primary-text">{formatPrice(product.price)}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <Button size="sm" variant="outline" className="h-10" onClick={() => handleAddToCart(product)}>
-                      <ShoppingCart className="h-4 w-4" />
-                      Adicionar ao carrinho
-                    </Button>
+                    {/* Mesma regra do card e da página do produto; o carrinho ainda revalida ao abrir */}
+                    {isPurchasable(toCatalogProduct(product)) ? (
+                      <Button size="sm" variant="outline" className="h-10" onClick={() => handleAddToCart(product)}>
+                        <ShoppingCart className="h-4 w-4" />
+                        Adicionar ao carrinho
+                      </Button>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Indisponível no momento</span>
+                    )}
                     <Button
                       size="icon"
                       variant="ghost"
