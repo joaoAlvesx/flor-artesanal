@@ -145,25 +145,38 @@ function positiveSeconds(value: unknown, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-async function storeTokens(
+export async function storeTokens(
   admin: SupabaseClient,
   payload: TokenPayload,
   connectedBy: string | null,
-  fallbackRefreshToken?: string,
+  previous?: Pick<StoredTokens, "refresh_token" | "refresh_expires_at">,
+  now = Date.now(),
 ): Promise<void> {
   const accessToken = tokenString(payload.access_token, "access_token");
-  const refreshToken = typeof payload.refresh_token === "string" && payload.refresh_token
-    ? payload.refresh_token
-    : fallbackRefreshToken;
+  const returnedRefreshToken = typeof payload.refresh_token === "string" && payload.refresh_token ? payload.refresh_token : null;
+  const refreshToken = returnedRefreshToken ?? previous?.refresh_token;
   if (!refreshToken) {
     throw new MelhorEnvioError("MELHOR_ENVIO_TOKEN_ERROR", "Resposta OAuth sem refresh_token.", 502);
   }
 
-  const now = Date.now();
+  // Prazo do refresh: o informado pelo provedor; se ele reaproveitou o mesmo refresh sem prazo novo,
+  // o vencimento já conhecido (não inventar mais 45 dias); senão o padrão de 45 dias.
+  const reused = previous !== undefined && refreshToken === previous.refresh_token;
+  const refreshExpiresAt = payload.refresh_token_expires_in !== undefined
+    ? new Date(now + positiveSeconds(payload.refresh_token_expires_in, 45 * 24 * 60 * 60) * 1000)
+    : reused
+      ? new Date(previous.refresh_expires_at)
+      : new Date(now + 45 * 24 * 60 * 60 * 1000);
+
+  // A tabela exige now < access < refresh. O access nunca passa do refresh: margem de até 1 min,
+  // menor quando o refresh está quase vencendo (sem jogar o access para o passado).
+  const refreshLeft = refreshExpiresAt.getTime() - now;
+  if (!(refreshLeft >= 2000)) {
+    throw new MelhorEnvioError("MELHOR_ENVIO_REAUTH_REQUIRED", "O refresh token expirou; autorize a aplicação novamente.", 409);
+  }
   const accessLifetime = positiveSeconds(payload.expires_in, 30 * 24 * 60 * 60);
-  const refreshLifetime = positiveSeconds(payload.refresh_token_expires_in, 45 * 24 * 60 * 60);
-  const accessExpiresAt = new Date(now + accessLifetime * 1000);
-  const refreshExpiresAt = new Date(now + Math.max(refreshLifetime, accessLifetime + 60) * 1000);
+  const accessCap = refreshExpiresAt.getTime() - Math.min(60 * 1000, Math.floor(refreshLeft / 2));
+  const accessExpiresAt = new Date(Math.min(now + accessLifetime * 1000, accessCap));
 
   const { error } = await admin.rpc("store_melhor_envio_oauth_tokens", {
     access_token: accessToken,
@@ -208,11 +221,12 @@ function accessTokenIsUsable(tokens: StoredTokens): boolean {
   return new Date(tokens.access_expires_at).getTime() > Date.now() + 5 * 60 * 1000;
 }
 
-async function waitForConcurrentRefresh(admin: SupabaseClient): Promise<StoredTokens | null> {
+// Só conta como renovado se o access token mudou (o antigo ainda pode estar "utilizável" na renovação forçada)
+async function waitForConcurrentRefresh(admin: SupabaseClient, staleAccessToken: string): Promise<StoredTokens | null> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     const tokens = await readStoredTokens(admin);
-    if (tokens && accessTokenIsUsable(tokens)) return tokens;
+    if (tokens && tokens.access_token !== staleAccessToken && accessTokenIsUsable(tokens)) return tokens;
   }
   return null;
 }
@@ -238,19 +252,28 @@ export async function getMelhorEnvioAccessToken(
     throw new MelhorEnvioError("MELHOR_ENVIO_TOKEN_STORAGE_ERROR", "Não foi possível iniciar a renovação do token.", 500);
   }
   if (!claimed) {
-    const refreshed = await waitForConcurrentRefresh(admin);
+    const refreshed = await waitForConcurrentRefresh(admin, stored.access_token);
     if (refreshed) return refreshed.access_token;
     throw new MelhorEnvioError("MELHOR_ENVIO_REFRESH_BUSY", "Outra solicitação ainda está renovando o token.", 503);
   }
 
   try {
+    // Outra chamada pode ter renovado entre a leitura e o claim: usar o resultado dela, sem gastar o refresh antigo
+    const current = await readStoredTokens(admin);
+    if (!current) throw new MelhorEnvioError("MELHOR_ENVIO_NOT_AUTHORIZED", "Autorize a aplicação do Melhor Envio primeiro.", 409);
+    if ((current.refresh_token !== stored.refresh_token || current.access_token !== stored.access_token) && accessTokenIsUsable(current)) {
+      const { error: releaseError } = await admin.rpc("release_melhor_envio_token_refresh");
+      // O lock expira sozinho em 2 min; o token renovado por outra chamada continua válido
+      if (releaseError) console.warn("Não foi possível liberar o lock de renovação do Melhor Envio.");
+      return current.access_token;
+    }
     const payload = await requestToken(new URLSearchParams({
       grant_type: "refresh_token",
       client_id: config.clientId,
       client_secret: config.clientSecret,
-      refresh_token: stored.refresh_token,
+      refresh_token: current.refresh_token,
     }));
-    await storeTokens(admin, payload, null, stored.refresh_token);
+    await storeTokens(admin, payload, null, current);
     return tokenString(payload.access_token, "access_token");
   } catch (error) {
     await admin.rpc("release_melhor_envio_token_refresh");
@@ -336,6 +359,44 @@ export async function melhorEnvioRequest<T>(
   }
   return payload as T;
 }
+
+// Renovação agendada: renova quando o access ou o refresh token vence em até 7 dias (valem 30 e 45).
+// Assim o refresh token nunca chega a vencer, mesmo semanas sem nenhuma cotação de frete.
+export const RENEW_BEFORE_MS = 7 * 24 * 60 * 60 * 1000;
+export function tokenRenewalDue(accessExpiresAt: string, refreshExpiresAt: string, now = Date.now()): boolean {
+  const expires = Math.min(new Date(accessExpiresAt).getTime(), new Date(refreshExpiresAt).getTime());
+  return !Number.isFinite(expires) || expires - now <= RENEW_BEFORE_MS;
+}
+
+// Assinatura da chamada agendada: HMAC-SHA256 de "<timestamp>:scheduled-refresh" com o segredo do Vault.
+// O segredo em si não vai para a fila do pg_net; uma assinatura vazada só vale por 5 minutos
+// e só consegue pedir uma renovação, que é inofensiva (não renova se não estiver na janela).
+export const CRON_SIGNATURE_MAX_AGE_SECONDS = 300;
+export async function cronSignature(secret: string, timestamp: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}:scheduled-refresh`));
+  return Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+export async function validCronSignature(secret: string, timestamp: string | null, signature: string | null, nowSeconds = Math.floor(Date.now() / 1000)): Promise<boolean> {
+  if (secret.length < 32 || !timestamp || !signature || !/^\d{1,12}$/.test(timestamp)) return false;
+  if (Math.abs(nowSeconds - Number(timestamp)) > CRON_SIGNATURE_MAX_AGE_SECONDS) return false;
+  const expected = await cronSignature(secret, timestamp);
+  // Comparação em tempo constante
+  if (signature.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i += 1) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return diff === 0;
+}
+
+// Falhas de autorização da loja: problema do administrador, não do comprador
+export const MELHOR_ENVIO_AUTH_ERRORS = new Set([
+  "MELHOR_ENVIO_NOT_AUTHORIZED",
+  "MELHOR_ENVIO_REAUTH_REQUIRED",
+  "MELHOR_ENVIO_REFRESH_BUSY",
+  "MELHOR_ENVIO_TOKEN_STORAGE_ERROR",
+  "MELHOR_ENVIO_TOKEN_ERROR",
+  "MELHOR_ENVIO_NOT_CONFIGURED",
+]);
 
 export function melhorEnvioPublicError(error: unknown): { code: string; message: string; status: number } {
   if (error instanceof MelhorEnvioError) {
