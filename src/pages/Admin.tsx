@@ -139,12 +139,15 @@ const Admin = () => {
     }
   }, []);
 
+  // Seleção que não está mais na lista (produtor excluído) cai para o primeiro restante
+  const fulfillmentProducerId = isSuperAdmin
+    ? (producers.some((p) => p.id === selectedFulfillmentProducerId) ? selectedFulfillmentProducerId : producers[0]?.id)
+    : currentProducer?.id;
+  // O formulário só vale para o produtor em foco; enquanto o de outro carrega, não aparece nem é enviado
+  const activeFulfillmentForm = fulfillmentForm?.producerId === fulfillmentProducerId ? fulfillmentForm : null;
+
   useEffect(() => {
-    // Seleção que não está mais na lista (produtor excluído) cai para o primeiro restante
-    const selectionValid = producers.some((p) => p.id === selectedFulfillmentProducerId);
-    const producerId = isSuperAdmin
-      ? (selectionValid ? selectedFulfillmentProducerId : producers[0]?.id)
-      : currentProducer?.id;
+    const producerId = fulfillmentProducerId;
 
     if (!producerId) {
       setFulfillmentForm(null);
@@ -168,7 +171,7 @@ const Admin = () => {
     return () => {
       cancelled = true;
     };
-  }, [currentProducer?.id, isSuperAdmin, producers, selectedFulfillmentProducerId]);
+  }, [fulfillmentProducerId, isSuperAdmin, selectedFulfillmentProducerId]);
 
   const reloadMelhorEnvioStatus = useCallback(async () => {
     setMelhorEnvioLoading(true);
@@ -569,18 +572,18 @@ const Admin = () => {
 
   const handleFulfillmentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fulfillmentForm) return;
+    if (!activeFulfillmentForm) return;
 
-    const postalCode = fulfillmentForm.originPostalCode.replace(/\D/g, "");
-    const state = fulfillmentForm.originState.trim().toUpperCase();
+    const postalCode = activeFulfillmentForm.originPostalCode.replace(/\D/g, "");
+    const state = activeFulfillmentForm.originState.trim().toUpperCase();
     if (
-      !fulfillmentForm.contactName.trim()
-      || !fulfillmentForm.contactPhone.replace(/\D/g, "")
+      !activeFulfillmentForm.contactName.trim()
+      || !activeFulfillmentForm.contactPhone.replace(/\D/g, "")
       || postalCode.length !== 8
-      || !fulfillmentForm.originStreet.trim()
-      || !fulfillmentForm.originNumber.trim()
-      || !fulfillmentForm.originNeighborhood.trim()
-      || !fulfillmentForm.originCity.trim()
+      || !activeFulfillmentForm.originStreet.trim()
+      || !activeFulfillmentForm.originNumber.trim()
+      || !activeFulfillmentForm.originNeighborhood.trim()
+      || !activeFulfillmentForm.originCity.trim()
       || state.length !== 2
     ) {
       toast({
@@ -593,7 +596,7 @@ const Admin = () => {
 
     try {
       await saveFulfillmentProfile({
-        ...fulfillmentForm,
+        ...activeFulfillmentForm,
         originPostalCode: postalCode,
         originState: state,
       });
@@ -1230,15 +1233,15 @@ const Admin = () => {
                   </div>
                 )}
 
-                {fulfillmentForm ? (
+                {activeFulfillmentForm ? (
                   <form onSubmit={handleFulfillmentSubmit} className="space-y-5">
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div>
                         <Label htmlFor="fulfillment-contact-name">Responsável pela expedição *</Label>
                         <Input
                           id="fulfillment-contact-name"
-                          value={fulfillmentForm.contactName}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactName: e.target.value })}
+                          value={activeFulfillmentForm.contactName}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, contactName: e.target.value })}
                         />
                       </div>
                       <div>
@@ -1246,8 +1249,8 @@ const Admin = () => {
                         <Input
                           id="fulfillment-phone"
                           inputMode="tel"
-                          value={fulfillmentForm.contactPhone}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactPhone: e.target.value })}
+                          value={activeFulfillmentForm.contactPhone}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, contactPhone: e.target.value })}
                         />
                       </div>
                       <div>
@@ -1255,8 +1258,8 @@ const Admin = () => {
                         <Input
                           id="fulfillment-email"
                           type="email"
-                          value={fulfillmentForm.contactEmail}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, contactEmail: e.target.value })}
+                          value={activeFulfillmentForm.contactEmail}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, contactEmail: e.target.value })}
                         />
                       </div>
                       <div>
@@ -1264,8 +1267,8 @@ const Admin = () => {
                         <Input
                           id="fulfillment-tax-id"
                           inputMode="numeric"
-                          value={fulfillmentForm.taxId}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, taxId: e.target.value })}
+                          value={activeFulfillmentForm.taxId}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, taxId: e.target.value })}
                         />
                       </div>
                     </div>
@@ -1277,24 +1280,24 @@ const Admin = () => {
                           id="fulfillment-postal-code"
                           inputMode="numeric"
                           maxLength={9}
-                          value={fulfillmentForm.originPostalCode}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originPostalCode: e.target.value })}
+                          value={activeFulfillmentForm.originPostalCode}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originPostalCode: e.target.value })}
                         />
                       </div>
                       <div>
                         <Label htmlFor="fulfillment-street">Logradouro *</Label>
                         <Input
                           id="fulfillment-street"
-                          value={fulfillmentForm.originStreet}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originStreet: e.target.value })}
+                          value={activeFulfillmentForm.originStreet}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originStreet: e.target.value })}
                         />
                       </div>
                       <div>
                         <Label htmlFor="fulfillment-number">Número *</Label>
                         <Input
                           id="fulfillment-number"
-                          value={fulfillmentForm.originNumber}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originNumber: e.target.value })}
+                          value={activeFulfillmentForm.originNumber}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originNumber: e.target.value })}
                         />
                       </div>
                     </div>
@@ -1304,24 +1307,24 @@ const Admin = () => {
                         <Label htmlFor="fulfillment-complement">Complemento</Label>
                         <Input
                           id="fulfillment-complement"
-                          value={fulfillmentForm.originComplement}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originComplement: e.target.value })}
+                          value={activeFulfillmentForm.originComplement}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originComplement: e.target.value })}
                         />
                       </div>
                       <div>
                         <Label htmlFor="fulfillment-neighborhood">Bairro *</Label>
                         <Input
                           id="fulfillment-neighborhood"
-                          value={fulfillmentForm.originNeighborhood}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originNeighborhood: e.target.value })}
+                          value={activeFulfillmentForm.originNeighborhood}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originNeighborhood: e.target.value })}
                         />
                       </div>
                       <div>
                         <Label htmlFor="fulfillment-city">Cidade *</Label>
                         <Input
                           id="fulfillment-city"
-                          value={fulfillmentForm.originCity}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originCity: e.target.value })}
+                          value={activeFulfillmentForm.originCity}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originCity: e.target.value })}
                         />
                       </div>
                       <div>
@@ -1329,8 +1332,8 @@ const Admin = () => {
                         <Input
                           id="fulfillment-state"
                           maxLength={2}
-                          value={fulfillmentForm.originState}
-                          onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, originState: e.target.value.toUpperCase() })}
+                          value={activeFulfillmentForm.originState}
+                          onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, originState: e.target.value.toUpperCase() })}
                         />
                       </div>
                     </div>
@@ -1340,22 +1343,24 @@ const Admin = () => {
                       <Textarea
                         id="fulfillment-instructions"
                         rows={3}
-                        value={fulfillmentForm.specialInstructions}
-                        onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, specialInstructions: e.target.value })}
+                        value={activeFulfillmentForm.specialInstructions}
+                        onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, specialInstructions: e.target.value })}
                       />
                     </div>
 
                     <label htmlFor="fulfillment-active" className="flex items-center gap-2 cursor-pointer">
                       <input id="fulfillment-active"
                         type="checkbox"
-                        checked={fulfillmentForm.isActive}
-                        onChange={(e) => setFulfillmentForm({ ...fulfillmentForm, isActive: e.target.checked })}
+                        checked={activeFulfillmentForm.isActive}
+                        onChange={(e) => setFulfillmentForm({ ...activeFulfillmentForm, isActive: e.target.checked })}
                       />
                       <span className="text-sm">Origem habilitada para novos pedidos</span>
                     </label>
 
                     <Button type="submit">Salvar dados de expedição</Button>
                   </form>
+                ) : fulfillmentProducerId ? (
+                  <p className="text-sm text-muted-foreground" role="status">Carregando dados de expedição...</p>
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     {isSuperAdmin

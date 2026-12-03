@@ -53,8 +53,15 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
         // Recarrega a versão do banco como nova base e mantém o rascunho (texto e foto escolhida): basta salvar de novo
         const current = await fetchProducerById(form.id).catch(() => undefined);
         if (current) {
+          // Parte da versão atual e reaplica só os campos que este usuário editou: não desfaz alterações alheias
+          const edited = (field: "name" | "location" | "bio") => (form[field] || "") !== (saved[field] || "");
           setSaved(current);
-          setForm({ ...form, image: current.image });
+          setForm({
+            ...current,
+            name: edited("name") ? form.name : current.name,
+            location: edited("location") ? form.location : current.location,
+            bio: edited("bio") ? form.bio : current.bio,
+          });
         }
         toast({
           title: "Não foi possível salvar agora",
