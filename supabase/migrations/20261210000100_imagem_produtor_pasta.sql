@@ -28,3 +28,6 @@ $$;
 drop trigger if exists validate_producer_image_owner on public.producers;
 create trigger validate_producer_image_owner before insert or update of image on public.producers
 for each row execute function public.validate_producer_image_owner();
+
+-- Fotos vazias antigas viram NULL: a troca de foto no painel compara com NULL ("sem foto") para detectar conflito
+update public.producers set image = null where image = '';

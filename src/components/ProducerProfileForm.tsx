@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { updateProducerProfile, type Producer, type ProfileChanges } from "@/lib/producers";
+import { fetchProducerById, updateProducerProfile, type Producer, type ProfileChanges } from "@/lib/producers";
 import { cleanupCatalogImages, uploadProducerImage, validateImageFile } from "@/lib/storage";
 
 // Dados públicos do produtor (nome, local, história, foto). Usado pelo produtor na própria loja
@@ -48,13 +48,28 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
       if (uploadedImage) changes.image = uploadedImage;
 
       const result = await updateProducerProfile(form.id, changes, previousImage);
+      if (result === "conflict") {
+        if (uploadedImage) await cleanupCatalogImages([uploadedImage], { producerId: form.id });
+        // Recarrega a versão do banco como nova base e mantém o rascunho (texto e foto escolhida): basta salvar de novo
+        const current = await fetchProducerById(form.id).catch(() => undefined);
+        if (current) {
+          setSaved(current);
+          setForm({ ...form, image: current.image });
+        }
+        toast({
+          title: "Não foi possível salvar agora",
+          description: current
+            ? "O cadastro mudou enquanto você editava. Carregamos a versão atual e mantivemos suas alterações: confira e salve de novo."
+            : "O cadastro pode ter sido alterado ou excluído, ou você não tem mais acesso. Atualize a página.",
+          variant: "destructive",
+        });
+        return;
+      }
       if (result !== "ok") {
         if (uploadedImage) await cleanupCatalogImages([uploadedImage], { producerId: form.id });
         toast({
-          title: result === "conflict" ? "Os dados deste produtor mudaram" : "Não foi possível salvar os dados do produtor",
-          description: result === "conflict"
-            ? "Outra pessoa alterou o cadastro enquanto você editava. Feche, abra de novo e refaça a alteração."
-            : result === "invalid-image" ? "Envie a imagem pelo painel. Links externos não são aceitos." : "Tente novamente.",
+          title: "Não foi possível salvar os dados do produtor",
+          description: result === "invalid-image" ? "Envie a imagem pelo painel. Links externos não são aceitos." : "Tente novamente.",
           variant: "destructive",
         });
         return;

@@ -119,6 +119,13 @@ export async function saveProducer(
   }
 }
 
+// Versão atual direto da tabela (o painel pode estar com a lista desatualizada); null = excluído ou sem acesso
+export async function fetchProducerById(id: string): Promise<Producer | null> {
+  const { data, error } = await supabase.from("producers").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? toProducer(data) : null;
+}
+
 export type ProfileChanges = Partial<Pick<Producer, "name" | "bio" | "location" | "image">>;
 
 /**

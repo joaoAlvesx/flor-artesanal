@@ -103,7 +103,9 @@ const Admin = () => {
   const [producerForm, setProducerForm] = useState(emptyProducerCreateForm);
   const [savingProduct, setSavingProduct] = useState(false);
   const [creatingProducer, setCreatingProducer] = useState(false);
-  const [editingProducer, setEditingProducer] = useState<Producer | null>(null);
+  // session: cada abertura do painel é uma edição distinta (um salvamento antigo não fecha a reabertura)
+  const [editingProducer, setEditingProducer] = useState<{ producer: Producer; session: number } | null>(null);
+  const editSession = useRef(0);
   const [deletingProducerId, setDeletingProducerId] = useState<string | null>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const [pendingProductImages, setPendingProductImages] = useState<PendingImage[]>([]);
@@ -138,8 +140,10 @@ const Admin = () => {
   }, []);
 
   useEffect(() => {
+    // Seleção que não está mais na lista (produtor excluído) cai para o primeiro restante
+    const selectionValid = producers.some((p) => p.id === selectedFulfillmentProducerId);
     const producerId = isSuperAdmin
-      ? selectedFulfillmentProducerId || producers[0]?.id
+      ? (selectionValid ? selectedFulfillmentProducerId : producers[0]?.id)
       : currentProducer?.id;
 
     if (!producerId) {
@@ -147,7 +151,7 @@ const Admin = () => {
       return;
     }
 
-    if (isSuperAdmin && !selectedFulfillmentProducerId) {
+    if (isSuperAdmin && producerId !== selectedFulfillmentProducerId) {
       setSelectedFulfillmentProducerId(producerId);
     }
 
@@ -530,7 +534,6 @@ const Admin = () => {
       if (result === "ok" || result === "not-found") {
         toast({ title: result === "ok" ? "Produtor excluído" : "Este produtor já tinha sido excluído", description: producer.name });
         // A aba Expedição não pode continuar apontando para o produtor que saiu
-        if (selectedFulfillmentProducerId === producer.id) setSelectedFulfillmentProducerId("");
         if (currentUser) fetchData(currentUser.id, isSuperAdmin);
       } else {
         toast({
@@ -1095,7 +1098,7 @@ const Admin = () => {
                           <p className="truncate text-xs text-muted-foreground">{p.location || "Sem local"}</p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Editar produtor ${p.name}`} onClick={(event) => { editTrigger.current = event.currentTarget; setEditingProducer(p); }}>
+                          <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Editar produtor ${p.name}`} onClick={(event) => { editTrigger.current = event.currentTarget; setEditingProducer({ producer: p, session: ++editSession.current }); }}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <AlertDialog>
@@ -1131,13 +1134,13 @@ const Admin = () => {
                         {editingProducer && (
                           <div className="pt-4">
                             <ProducerProfileForm
-                              key={editingProducer.id}
-                              producer={editingProducer}
+                              key={editingProducer.session}
+                              producer={editingProducer.producer}
                               idPrefix="edit-producer"
                               submitLabel="Salvar alterações"
-                              onSaved={(updated) => {
-                                // Só fecha se ainda for este produtor (o admin pode ter aberto outro enquanto salvava)
-                                setEditingProducer((open) => (open?.id === updated.id ? null : open));
+                              onSaved={() => {
+                                const session = editingProducer.session;
+                                setEditingProducer((open) => (open?.session === session ? null : open));
                                 if (currentUser) fetchData(currentUser.id, isSuperAdmin);
                               }}
                             />
@@ -1218,7 +1221,7 @@ const Admin = () => {
                       id="fulfillment-producer"
                       value={selectedFulfillmentProducerId}
                       onChange={(e) => setSelectedFulfillmentProducerId(e.target.value)}
-                      className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm"
+                      className="w-full min-h-11 px-3 py-2 rounded-md border border-input bg-background text-sm"
                     >
                       {producers.map((producer) => (
                         <option key={producer.id} value={producer.id}>{producer.name}</option>
