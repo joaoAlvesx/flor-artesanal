@@ -7,6 +7,7 @@ update storage.buckets set file_size_limit = 3145728 where id = 'review-images';
 -- Gatilho, e não política: o Storage confere a política numa transação de teste que é desfeita, então
 -- uma contagem ali não enxerga envios simultâneos. O gatilho roda na gravação real; a trava por pasta
 -- põe os envios em fila e cada contagem (snapshot novo após a trava) vê o arquivo do envio anterior.
+-- Conta só arquivos de quem envia: numa pasta alheia a contagem é zero e a política recusa, sem revelar se ela está cheia.
 create function public.limit_review_photos() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -14,7 +15,8 @@ declare
 begin
   perform pg_advisory_xact_lock(hashtext('review-images:' || folder));
   if (select count(*) from storage.objects
-      where bucket_id = 'review-images' and split_part(name, '/', 1) = folder) >= 6 then
+      where bucket_id = 'review-images' and split_part(name, '/', 1) = folder
+        and owner_id is not distinct from new.owner_id) >= 6 then
     raise exception 'REVIEW_PHOTO_LIMIT';
   end if;
   return new;
