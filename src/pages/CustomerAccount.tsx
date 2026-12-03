@@ -1,6 +1,7 @@
 import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
+import { cepDigits, formatCep, lookupCep } from "@/lib/cep";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { AlertCircle, Check, LoaderCircle, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import Header from "@/components/Header";
@@ -77,6 +78,42 @@ export default function CustomerAccount() {
     const next = await loadCustomerAddresses();
     if (request === addressRequest.current) setAddresses(next);
   };
+  // Busca pelo CEP: só a última digitação vale (o cliente pode corrigir o CEP antes da resposta chegar)
+  const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "found" | "not_found" | "error">("idle");
+  const cepRequest = useRef(0);
+  const numberInput = useRef<HTMLInputElement>(null);
+
+  const handleCepChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const postal_code = formatCep(event.target.value);
+    setAddressForm((form) => (form ? { ...form, postal_code } : form));
+    const request = ++cepRequest.current;
+    if (cepDigits(postal_code).length !== 8) {
+      setCepStatus("idle");
+      return;
+    }
+    setCepStatus("loading");
+    try {
+      const found = await lookupCep(postal_code);
+      if (request !== cepRequest.current) return;
+      if (!found) {
+        setCepStatus("not_found");
+        return;
+      }
+      // CEP mudou, então rua/bairro/cidade/UF vêm do novo CEP; vazio no ViaCEP (CEP de cidade) não apaga o que já foi digitado
+      setAddressForm((form) => form && {
+        ...form,
+        street: found.street || form.street,
+        neighborhood: found.neighborhood || form.neighborhood,
+        city: found.city,
+        state: BRAZILIAN_UFS.includes(found.state) ? found.state : form.state,
+      });
+      setCepStatus("found");
+      numberInput.current?.focus();
+    } catch {
+      if (request === cepRequest.current) setCepStatus("error");
+    }
+  };
+
   // Uma ação de endereço por vez (remover/tornar principal), para não intercalar gravações
   const [addressBusy, setAddressBusy] = useState(false);
 
@@ -130,12 +167,19 @@ export default function CustomerAccount() {
     }
   };
 
-  const editAddress = (address: CustomerAddress) => setAddressForm({
+  // Abrir/fechar o formulário zera a busca de CEP pendente
+  const openAddressForm = (form: CustomerAddressForm | null) => {
+    cepRequest.current++;
+    setCepStatus("idle");
+    setAddressForm(form);
+  };
+
+  const editAddress = (address: CustomerAddress) => openAddressForm({
     id: address.id,
     label: address.label,
     recipient_name: address.recipient_name,
     recipient_phone: address.recipient_phone ?? "",
-    postal_code: address.postal_code,
+    postal_code: formatCep(address.postal_code),
     street: address.street,
     number: address.number,
     complement: address.complement ?? "",
@@ -168,7 +212,7 @@ export default function CustomerAccount() {
         label: address.label,
         recipient_name: address.recipient_name,
         recipient_phone: address.recipient_phone,
-        postal_code: address.postal_code,
+        postal_code: formatCep(address.postal_code),
         street: address.street,
         number: address.number,
         complement: address.complement,
@@ -226,21 +270,34 @@ export default function CustomerAccount() {
                   <CardTitle className="font-artisan">Endereços</CardTitle>
                   <CardDescription>Cadastre os locais que poderão receber seus pedidos.</CardDescription>
                 </div>
-                {!addressForm && <Button size="sm" onClick={() => setAddressForm({ ...EMPTY_ADDRESS, recipient_name: fullName, recipient_phone: phone, is_default: addresses.length === 0 })}><Plus /> Adicionar</Button>}
+                {!addressForm && <Button size="sm" onClick={() => openAddressForm({ ...EMPTY_ADDRESS, recipient_name: fullName, recipient_phone: phone, is_default: addresses.length === 0 })}><Plus /> Adicionar</Button>}
               </CardHeader>
               <CardContent className="space-y-4">
                 {addressForm && (
                   <form onSubmit={handleAddressSubmit} className="space-y-4 rounded-lg border bg-muted/40 p-4">
-                    <div className="flex items-center justify-between"><h3 className="font-medium">{addressForm.id ? "Editar endereço" : "Novo endereço"}</h3><Button type="button" size="icon" variant="ghost" onClick={() => setAddressForm(null)} aria-label="Cancelar"><X /></Button></div>
+                    <div className="flex items-center justify-between"><h3 className="font-medium">{addressForm.id ? "Editar endereço" : "Novo endereço"}</h3><Button type="button" size="icon" variant="ghost" onClick={() => openAddressForm(null)} aria-label="Cancelar"><X /></Button></div>
+                    <div className="space-y-2 sm:max-w-[16rem]">
+                      <Label htmlFor="address-postal_code">CEP *</Label>
+                      <div className="relative">
+                        <Input id="address-postal_code" inputMode="numeric" autoComplete="postal-code" maxLength={9} placeholder="00000-000" aria-describedby="address-postal_code-status" value={addressForm.postal_code} onChange={handleCepChange} required />
+                        {cepStatus === "loading" && <LoaderCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
+                      </div>
+                      <p id="address-postal_code-status" role="status" className="text-xs text-muted-foreground">
+                        {cepStatus === "loading" ? "Buscando endereço…"
+                          : cepStatus === "found" ? "Endereço preenchido pelo CEP. Confira e informe o número."
+                          : cepStatus === "not_found" ? "CEP não encontrado. Confira os números ou preencha o endereço."
+                          : cepStatus === "error" ? "Não foi possível buscar o CEP agora. Preencha o endereço."
+                          : "Digite o CEP para preencher o endereço."}
+                      </p>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-2"><Label htmlFor="address-label">Identificação *</Label><Input id="address-label" value={addressForm.label} onChange={(event) => setAddressForm({ ...addressForm, label: event.target.value })} placeholder="Casa, Trabalho…" required /></div>
                       <div className="space-y-2"><Label htmlFor="address-recipient_name">Destinatário *</Label><Input id="address-recipient_name" autoComplete="name" value={addressForm.recipient_name} onChange={(event) => setAddressForm({ ...addressForm, recipient_name: event.target.value })} required /></div>
                       <div className="space-y-2"><Label htmlFor="address-recipient_phone">Telefone</Label><Input aria-describedby="address-recipient_phone-error" id="address-recipient_phone" required inputMode="tel" autoComplete="tel" value={addressForm.recipient_phone ?? ""} onChange={(event) => setAddressForm({ ...addressForm, recipient_phone: event.target.value })} /><span id="address-recipient_phone-error" className="text-sm text-destructive">{addressForm.recipient_phone && !isValidPhone(addressForm.recipient_phone) ? "Informe um telefone com DDD." : ""}</span></div>
-                      <div className="space-y-2"><Label htmlFor="address-postal_code">CEP *</Label><Input id="address-postal_code" inputMode="numeric" autoComplete="postal-code" maxLength={9} value={addressForm.postal_code} onChange={(event) => setAddressForm({ ...addressForm, postal_code: event.target.value })} required /></div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
                       <div className="space-y-2"><Label htmlFor="address-street">Logradouro *</Label><Input id="address-street" autoComplete="address-line1" value={addressForm.street} onChange={(event) => setAddressForm({ ...addressForm, street: event.target.value })} required /></div>
-                      <div className="space-y-2"><Label htmlFor="address-number">Número *</Label><Input id="address-number" value={addressForm.number} onChange={(event) => setAddressForm({ ...addressForm, number: event.target.value })} required /></div>
+                      <div className="space-y-2"><Label htmlFor="address-number">Número *</Label><Input id="address-number" ref={numberInput} value={addressForm.number} onChange={(event) => setAddressForm({ ...addressForm, number: event.target.value })} required /></div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-2"><Label htmlFor="address-complement">Complemento</Label><Input id="address-complement" autoComplete="address-line2" value={addressForm.complement ?? ""} onChange={(event) => setAddressForm({ ...addressForm, complement: event.target.value })} /></div>
@@ -249,7 +306,7 @@ export default function CustomerAccount() {
                       <div className="space-y-2"><Label htmlFor="address-state">UF *</Label><select id="address-state" className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-10 md:text-sm" value={addressForm.state} onChange={event => setAddressForm({ ...addressForm, state: event.target.value })} required>{BRAZILIAN_UFS.map(uf => <option key={uf}>{uf}</option>)}</select></div>
                     </div>
                     <div className="flex items-center gap-2"><Checkbox id="address-default" className="h-5 w-5" checked={addressForm.is_default} onCheckedChange={(checked) => setAddressForm({ ...addressForm, is_default: checked === true })} /><Label htmlFor="address-default" className="font-normal">Usar como endereço principal</Label></div>
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => setAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress || addressBusy}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row"><Button type="button" variant="outline" size="lg" onClick={() => openAddressForm(null)}>Cancelar</Button><Button type="submit" size="lg" disabled={savingAddress || addressBusy}>{savingAddress && <LoaderCircle className="animate-spin" />} Salvar endereço</Button></div>
                   </form>
                 )}
 
