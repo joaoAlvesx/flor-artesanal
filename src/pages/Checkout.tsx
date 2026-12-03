@@ -120,39 +120,37 @@ type CardInitialization = { amount: number; payer: { email?: string; identificat
 
 // O CardPayment do Mercado Pago recria o formulário (apagando o que foi digitado) sempre que initialization,
 // customization ou os callbacks mudam de referência; por isso tudo aqui é estável entre renderizações.
-// Falha ao iniciar (bloqueador, rede, SDK fora do ar) não chama onError: o SDK só rejeita a promessa,
-// então tratamos como falha o formulário que não fica pronto a tempo.
+// Falha ao iniciar (bloqueador, rede, SDK fora do ar) não chama onError: o SDK só rejeita a promessa.
+// Então, sem onReady no prazo, avisamos sem desmontar (carga lenta ainda pode terminar). A saída é recarregar
+// a página: o SDK guarda o download que falhou, só um reload baixa de novo; o checkout volta da sessionStorage.
 function CardForm({ initialization, onSubmit }: {
   initialization: CardInitialization;
   onSubmit: (formData: CardFormData, additionalData?: CardAdditionalData) => Promise<void>;
 }) {
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [problem, setProblem] = useState(false);
   const submitRef = useRef(onSubmit);
   useLayoutEffect(() => { submitRef.current = onSubmit; });
   const handleSubmit = useCallback((formData: CardFormData, additionalData?: CardAdditionalData) => submitRef.current(formData, additionalData), []);
-  const handleReady = useCallback(() => setState("ready"), []);
+  const handleReady = useCallback(() => { setReady(true); setProblem(false); }, []);
   // Erro não crítico (ex.: dado do cartão inválido) o próprio formulário mostra no campo
-  const handleError = useCallback((error: { type: string }) => { if (error.type === "critical") setState("failed"); }, []);
+  const handleError = useCallback((error: { type: string }) => { if (error.type === "critical") setProblem(true); }, []);
 
   useEffect(() => {
-    if (state !== "loading") return;
-    const timer = window.setTimeout(() => setState("failed"), CARD_READY_TIMEOUT_MS);
+    if (ready) return;
+    const timer = window.setTimeout(() => setProblem(true), CARD_READY_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [state, attempt]);
+  }, [ready]);
 
-  if (state === "failed") {
-    return (
-      <Alert variant="destructive"><AlertTitle>O formulário do cartão não carregou</AlertTitle><AlertDescription className="space-y-3">
-        <p>Verifique a conexão ou desative bloqueadores de anúncio para este site. Se preferir, pague com Pix.</p>
-        <Button variant="outline" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}><RefreshCw />Tentar novamente</Button>
-      </AlertDescription></Alert>
-    );
-  }
   return (
     <>
-      {state === "loading" && <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Carregando formulário do cartão…</p>}
-      <CardPayment key={attempt} initialization={initialization} customization={CARD_CUSTOMIZATION} locale="pt-BR" onReady={handleReady} onSubmit={handleSubmit} onError={handleError} />
+      {problem ? (
+        <Alert variant="destructive" className="mb-4"><AlertTitle>O formulário do cartão não carregou</AlertTitle><AlertDescription className="space-y-3">
+          <p>Verifique a conexão ou desative bloqueadores de anúncio para este site e recarregue. Seu pedido continua reservado. Se preferir, pague com Pix.</p>
+          <Button variant="outline" onClick={() => window.location.reload()}><RefreshCw />Recarregar página</Button>
+        </AlertDescription></Alert>
+      ) : !ready && <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Carregando formulário do cartão…</p>}
+      <CardPayment initialization={initialization} customization={CARD_CUSTOMIZATION} locale="pt-BR" onReady={handleReady} onSubmit={handleSubmit} onError={handleError} />
     </>
   );
 }
