@@ -11,12 +11,14 @@ import { AuthProvider } from "@/context/AuthContext";
 import CartDrawer from "@/components/CartDrawer";
 import WishlistDrawer from "@/components/WishlistDrawer";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTop from "@/components/ScrollToTop";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Admin from "./pages/Admin";
 import ProducerDetail from "./pages/ProducerDetail";
 import ProductDetail from "./pages/ProductDetail";
 import Products from "./pages/Products";
+import Producers from "./pages/Producers";
 import NotFound from "./pages/NotFound";
 import CustomerAuth from "./pages/CustomerAuth";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -42,6 +44,7 @@ const App = () => (
             <Toaster />
             <Sonner />
             <BrowserRouter>
+              <ScrollToTop />
               <CartDrawer />
               <WishlistDrawer />
               <Routes>
@@ -49,6 +52,7 @@ const App = () => (
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/produtor/:slug" element={<ProducerDetail />} />
                 <Route path="/produtos" element={<Products />} />
+                <Route path="/produtores" element={<Producers />} />
                 <Route path="/produto/:id" element={<ProductDetail />} />
                 <Route path="/entrar" element={<CustomerAuth mode="login" />} />
                 <Route path="/cadastro" element={<CustomerAuth mode="signup" />} />

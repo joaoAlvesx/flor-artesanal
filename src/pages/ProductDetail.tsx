@@ -48,7 +48,6 @@ const ProductDetail = () => {
     let alive = true;
     setState({ status: "loading" });
     setImgIdx(0);
-    window.scrollTo({ top: 0 });
     loadProductPage(id).then((s) => alive && setState(s));
     return () => {
       alive = false;

@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Search, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { ArrowRight, X } from "lucide-react";
+import FilterChips from "@/components/FilterChips";
+import SearchField from "@/components/SearchField";
+import { useUrlParam } from "@/hooks/useUrlParam";
+import { matches } from "@/lib/search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ProductCard from "@/components/ProductCard";
 import { loadCatalogProducts, type CatalogProduct } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
 
-const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-
 // limit: na página inicial mostra só uma vitrine (novidades primeiro) e um link para /produtos.
 // Sem limit (página /produtos) mostra busca e filtro, guardados na URL (?q= e ?categoria=) para links e "voltar".
 const ProductGrid = ({ limit }: { limit?: number }) => {
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const category = params.get("categoria") ?? "";
+  const [, setParams] = useSearchParams();
+  const [query, setQuery] = useUrlParam("q");
+  const [category, setCategory] = useUrlParam("categoria");
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [producers, setProducers] = useState<Producer[]>([]);
 
@@ -38,23 +38,13 @@ const ProductGrid = ({ limit }: { limit?: number }) => {
     };
   }, []);
 
-  const setParam = (key: string, value: string) =>
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value) next.set(key, value);
-      else next.delete(key);
-      return next;
-    }, { replace: true });
-
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const terms = normalize(query.trim());
   const shown = limit
     ? [...products].sort((a, b) => Number(!!b.isNew) - Number(!!a.isNew)).slice(0, limit)
     : products.filter((p) => {
         if (category && p.category !== category) return false;
-        if (!terms) return true;
         const producer = producers.find((pr) => pr.id === p.producerId)?.name ?? "";
-        return normalize(`${p.name} ${p.category} ${p.description} ${producer}`).includes(terms);
+        return matches(`${p.name} ${p.category} ${p.description} ${producer}`, query);
       });
 
   return (
@@ -72,36 +62,8 @@ const ProductGrid = ({ limit }: { limit?: number }) => {
 
         {!limit && products.length > 0 && (
           <div className="mb-6 space-y-3 md:mb-10">
-            <div className="relative mx-auto max-w-xl">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                inputMode="search"
-                value={query}
-                onChange={(e) => setParam("q", e.target.value)}
-                placeholder="Buscar mel, queijo, produtor…"
-                aria-label="Buscar produtos"
-                className="h-11 pl-9 text-base"
-              />
-            </div>
-            {categories.length > 1 && (
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap md:justify-center" role="group" aria-label="Filtrar por categoria">
-                {["", ...categories].map((c) => (
-                  <button
-                    key={c || "todas"}
-                    type="button"
-                    aria-pressed={category === c}
-                    onClick={() => setParam("categoria", c)}
-                    className={cn(
-                      "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-                      category === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted",
-                    )}
-                  >
-                    {c || "Todos"}
-                  </button>
-                ))}
-              </div>
-            )}
+            <SearchField value={query} onChange={setQuery} placeholder="Buscar mel, queijo, produtor…" label="Buscar produtos" />
+            {categories.length > 1 && <FilterChips options={categories} value={category} onChange={setCategory} label="Filtrar por categoria" />}
           </div>
         )}
 
