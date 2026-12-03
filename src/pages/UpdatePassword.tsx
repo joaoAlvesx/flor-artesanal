@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
+import { friendlyAuthError } from "@/lib/authErrors";
 
 export default function UpdatePassword() {
   useDocumentTitle("Atualizar senha");
@@ -33,7 +34,7 @@ export default function UpdatePassword() {
     setSubmitting(true);
     const { error } = await supabase.auth.updateUser({ password });
     setSubmitting(false);
-    if (error) setErrorMessage(error.message);
+    if (error) setErrorMessage(friendlyAuthError(error, "Não foi possível atualizar a senha. Tente novamente."));
     else navigate("/minha-conta", { replace: true });
   };
 

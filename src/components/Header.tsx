@@ -5,7 +5,7 @@ import { useCart } from "@/context/useCart";
 import { useWishlist } from "@/context/useWishlist";
 import { useAuth } from "@/context/useAuth";
 import ThemeToggle from "@/components/ThemeToggle";
-import logoHeader from "@/assets/logo.svg";
+import Logo from "@/components/Logo";
 
 const navLinks = [
   { href: "/produtores", label: "Produtores" },
@@ -31,11 +31,7 @@ const Header = () => {
       <div className="relative mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:h-16 lg:px-8">
         {/* No celular a marca fica centralizada; o botão de tema fica à direita */}
         <Link to="/" className="group absolute left-1/2 flex shrink-0 -translate-x-1/2 items-center gap-2 md:static md:translate-x-0">
-          <img
-            src={logoHeader}
-            alt="Emblema Gostodumatu"
-            className="h-9 w-auto object-contain transition-transform group-hover:scale-105 md:h-11"
-          />
+          <Logo alt="Emblema Gostodumatu" className="h-9 w-auto object-contain transition-transform group-hover:scale-105 md:h-11" />
           <span className="whitespace-nowrap font-artisan text-xl font-bold text-foreground md:text-2xl">
             Gosto<span className="text-primary-text">dumatu</span>
           </span>

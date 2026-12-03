@@ -112,6 +112,9 @@ export default function Checkout() {
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
   const clearedOrder = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Falha ao carregar não pode virar "complete seus dados" / "cadastre um endereço"
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState<"quote" | "checkout" | "pix" | "card" | "status" | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
@@ -135,6 +138,8 @@ export default function Checkout() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadFailed(false);
     Promise.all([loadCustomerProfile(), loadCustomerAddresses()])
       .then(([nextProfile, nextAddresses]) => {
         if (!active) return;
@@ -147,12 +152,10 @@ export default function Checkout() {
           setPayment(stored.payment);
         }
       })
-      .catch((error) => {
-        if (active) toast({ title: "Não foi possível carregar seus dados", description: apiMessage(error), variant: "destructive" });
-      })
+      .catch(() => { if (active) setLoadFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [toast]);
+  }, [loadAttempt]);
 
   useEffect(() => {
     if (!session?.publicKey) return;
@@ -305,8 +308,13 @@ export default function Checkout() {
 
   const copyPix = async () => {
     if (!payment?.payment.qrCode) return;
-    await navigator.clipboard.writeText(payment.payment.qrCode);
-    toast({ title: "Código Pix copiado" });
+    try {
+      await navigator.clipboard.writeText(payment.payment.qrCode);
+      toast({ title: "Código Pix copiado", description: "Cole no aplicativo do seu banco." });
+    } catch {
+      // Alguns navegadores bloqueiam a área de transferência: o código fica visível no campo abaixo para cópia manual
+      toast({ title: "Não foi possível copiar", description: "Toque no código abaixo, selecione tudo e copie.", variant: "destructive" });
+    }
   };
 
   const restartCheckout = () => {
@@ -320,7 +328,12 @@ export default function Checkout() {
   };
 
   if (loading || (!session && catalogState === "loading")) {
-    return <div className="flex min-h-screen items-center justify-center bg-background"><LoaderCircle className="h-8 w-8 animate-spin text-primary" /></div>;
+    return (
+      <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <LoaderCircle className="h-8 w-8 animate-spin text-primary-text" />
+        Carregando pedido…
+      </div>
+    );
   }
 
   const finished = payment && ["paid", "refunded"].includes(payment.orderStatus);
@@ -333,7 +346,7 @@ export default function Checkout() {
 
   const summary = (
     <div className="space-y-4">
-      {!session && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
+      {!finished && items.length > 0 && <div className="space-y-3">{items.map((item) => <div key={item.product.id} className="flex justify-between gap-3 text-sm"><span>{item.quantity}x {item.product.name}</span><span className="shrink-0">{formatCents(Math.round(item.product.price * item.quantity * 100))}</span></div>)}</div>}
       <div className="space-y-2 border-t pt-4 text-sm">
         <div className="flex justify-between"><span>Produtos</span><span>{formatCents(session?.order.subtotalCents ?? itemsCents)}</span></div>
         <div className="flex justify-between"><span>Frete</span><span>{quote || session ? formatCents(session?.order.shippingCents ?? selectedShippingCents) : "A calcular"}</span></div>
@@ -368,6 +381,12 @@ export default function Checkout() {
             <CardHeader><CardTitle>Seu carrinho está vazio</CardTitle><CardDescription>Escolha seus produtos antes de iniciar o checkout.</CardDescription></CardHeader>
             <CardContent><Button asChild><Link to="/produtos">Ver produtos</Link></Button></CardContent>
           </Card>
+        ) : loadFailed ? (
+          <Alert variant="destructive" className="mx-auto max-w-2xl">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Não foi possível carregar seus dados</AlertTitle>
+            <AlertDescription className="space-y-3"><p>Verifique sua conexão e tente de novo. Seu carrinho continua salvo.</p><Button variant="outline" onClick={() => setLoadAttempt((n) => n + 1)}>Tentar novamente</Button></AlertDescription>
+          </Alert>
         ) : !profileIsComplete(profile) ? (
           <Alert variant="destructive" className="mx-auto max-w-2xl">
             <AlertCircle className="h-4 w-4" />
@@ -413,7 +432,7 @@ export default function Checkout() {
                   <Card>
                     <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><MapPin className="h-5 w-5 text-primary-text" />Endereço de entrega</CardTitle></CardHeader>
                     <CardContent>
-                      <RadioGroup value={addressId} onValueChange={resetQuote} className="space-y-3">
+                      <RadioGroup value={addressId} onValueChange={resetQuote} disabled={busy !== null} className="space-y-3">
                         {addresses.map((address) => (
                           <Label key={address.id} htmlFor={`address-${address.id}`} className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-muted/30 has-[:checked]:border-primary">
                             <RadioGroupItem id={`address-${address.id}`} value={address.id} className="mt-1" />
@@ -459,8 +478,9 @@ export default function Checkout() {
                         </div>
                       ))}
                       <div className={actionBar}>
+                        <div className="flex items-baseline justify-between text-sm lg:hidden"><span className="text-muted-foreground">Total com frete</span><span className="text-base font-bold text-primary-text">{formatCents(totalCents)}</span></div>
                         <Button onClick={confirmCheckout} disabled={!hasAllShippingSelections || busy !== null} size="lg" className="w-full">
-                          {busy === "checkout" ? <LoaderCircle className="animate-spin" /> : <PackageCheck />} Reservar e ir para pagamento · {formatCents(totalCents)}
+                          {busy === "checkout" ? <LoaderCircle className="animate-spin" /> : <PackageCheck />} Ir para pagamento
                         </Button>
                         <p className="text-center text-xs text-muted-foreground">O frete será conferido novamente antes de reservar o estoque.</p>
                       </div>
@@ -475,14 +495,18 @@ export default function Checkout() {
                       {payment?.orderStatus === "payment_failed" && (
                         <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertTitle>Pagamento não aprovado</AlertTitle><AlertDescription>Você pode tentar novamente com outro cartão enquanto a reserva estiver ativa.</AlertDescription></Alert>
                       )}
-                      <Tabs defaultValue="pix">
-                        <TabsList className="grid h-11 w-full grid-cols-2"><TabsTrigger value="pix" className="h-9">Pix</TabsTrigger><TabsTrigger value="card" className="h-9">Cartão</TabsTrigger></TabsList>
+                      <Tabs defaultValue={payment?.payment.challengeUrl ? "card" : "pix"}>
+                        <TabsList className="grid h-12 w-full grid-cols-2"><TabsTrigger value="pix" className="h-10">Pix</TabsTrigger><TabsTrigger value="card" className="h-10">Cartão</TabsTrigger></TabsList>
                         <TabsContent value="pix" className="pt-4">
                           {payment?.payment.paymentMethod === "pix" && payment.payment.qrCode ? (
                             <div className="space-y-4 text-center">
                               {/* No celular o cliente paga no mesmo aparelho: "copiar" vem antes do QR Code */}
                               <Button onClick={copyPix} size="lg" className="w-full sm:w-auto"><Copy />Copiar código Pix</Button>
                               <p className="text-sm text-muted-foreground">Cole o código no aplicativo do seu banco, ou leia o QR Code de outro aparelho.</p>
+                              <div className="space-y-1 text-left">
+                                <Label htmlFor="pix-code" className="text-xs text-muted-foreground">Código Pix (copia e cola)</Label>
+                                <textarea id="pix-code" readOnly rows={3} value={payment.payment.qrCode} onFocus={(e) => e.currentTarget.select()} className="w-full resize-none rounded-md border border-input bg-muted/40 p-2 font-mono text-xs break-all" />
+                              </div>
                               <div className="mx-auto w-fit rounded-xl border bg-white p-4"><QRCodeSVG value={payment.payment.qrCode} size={200} level="M" /></div>
                               <Button variant="outline" onClick={checkPayment} disabled={busy !== null} className="w-full sm:w-auto">{busy === "status" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Verificar pagamento</Button>
                               {payment.payment.ticketUrl && <a className="block text-sm text-primary-text underline" href={payment.payment.ticketUrl} target="_blank" rel="noreferrer">Abrir instruções do Mercado Pago</a>}
@@ -517,7 +541,9 @@ export default function Checkout() {
                   <Card>
                     <CardContent className="space-y-4 py-8 text-center">
                       <Clock3 className="mx-auto h-12 w-12 text-muted-foreground" />
-                      <div><h2 className="font-artisan text-2xl font-bold">A reserva expirou</h2><p className="mt-2 text-muted-foreground">Os produtos voltaram ao estoque. Calcule o frete novamente para criar outro pedido.</p></div>
+                      {payment.orderStatus === "cancelled"
+                        ? <div><h2 className="font-artisan text-2xl font-bold">Pagamento cancelado</h2><p className="mt-2 text-muted-foreground">Este pedido foi cancelado e os produtos voltaram ao estoque. Calcule o frete novamente para criar outro pedido.</p></div>
+                        : <div><h2 className="font-artisan text-2xl font-bold">A reserva expirou</h2><p className="mt-2 text-muted-foreground">Os produtos voltaram ao estoque. Calcule o frete novamente para criar outro pedido.</p></div>}
                       <Button onClick={restartCheckout}>Refazer checkout</Button>
                     </CardContent>
                   </Card>
@@ -550,7 +576,8 @@ export default function Checkout() {
         onCancel={() => setTermsDialogOpen(false)}
         onAccepted={() => {
           setTermsDialogOpen(false);
-          toast({ title: "Aceite registrado", description: "Confirme o pedido novamente para reservar o estoque." });
+          toast({ title: "Aceite registrado", description: "Reservando seu pedido…" });
+          void confirmCheckout();
         }}
       />
       <div className="hidden lg:block"><Footer /></div>

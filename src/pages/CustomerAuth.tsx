@@ -1,5 +1,4 @@
 import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
-import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -16,6 +15,7 @@ import { useAuth } from "@/context/useAuth";
 import { cn } from "@/lib/utils";
 import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import { authCallbackUrl, safeRedirectPath } from "@/lib/auth";
+import { friendlyAuthError } from "@/lib/authErrors";
 import { LEGAL } from "@/lib/legal";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -32,6 +32,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [confirmationSent, setConfirmationSent] = useState(false);
 
@@ -73,7 +74,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
         navigate(redirect, { replace: true });
       }
     } catch (error) {
-      setErrorMessage(isCaptchaError(error) ? CAPTCHA_ERROR : error instanceof Error ? error.message : "Não foi possível autenticar.");
+      setErrorMessage(friendlyAuthError(error, "Não foi possível autenticar. Tente novamente."));
     } finally {
       widget.current?.reset();
       setSubmitting(false);
@@ -82,14 +83,16 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
 
   const handleGoogleSignIn = async () => {
     setSubmitting(true);
+    setGooglePending(true);
     setErrorMessage("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: authCallbackUrl(redirect) },
     });
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(friendlyAuthError(error, "Não foi possível entrar com o Google. Tente novamente."));
       setSubmitting(false);
+      setGooglePending(false);
     }
   };
 
@@ -125,7 +128,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
               replace
               aria-current={mode === value ? "page" : undefined}
               className={cn(
-                "flex h-10 items-center justify-center rounded-md text-sm font-medium transition-colors",
+                "flex h-11 items-center justify-center rounded-md text-sm font-medium transition-colors",
                 mode === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -142,7 +145,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
         )}
 
         <Button type="button" variant="outline" size="lg" className="w-full" onClick={handleGoogleSignIn} disabled={submitting}>
-          <span className="text-base font-bold">G</span> Continuar com Google
+          {googlePending ? <LoaderCircle className="animate-spin" /> : <span className="text-base font-bold">G</span>} Continuar com Google
         </Button>
 
         <div className="flex items-center gap-3">
@@ -195,7 +198,7 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
           )}
           <TurnstileWidget ref={widget} onToken={setCaptchaToken} />
           <Button type="submit" size="lg" className="w-full" disabled={!captchaToken || submitting || sessionLoading || (isSignup && !termsAccepted)}>
-            {submitting && <LoaderCircle className="animate-spin" />}
+            {submitting && !googlePending && <LoaderCircle className="animate-spin" />}
             {isSignup ? "Criar conta" : "Entrar com e-mail"}
           </Button>
         </form>

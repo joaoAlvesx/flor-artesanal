@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useCart } from "@/context/useCart";
+import { useAddToCart } from "@/hooks/useAddToCart";
 import { useWishlist } from "@/context/useWishlist";
 import { formatPrice, loadCatalogProducts, type CatalogProduct } from "@/lib/products";
 import { loadCatalogProducers, type Producer } from "@/lib/producers";
@@ -39,7 +39,7 @@ const ProductDetail = () => {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addItem, openCart } = useCart();
+  const addProduct = useAddToCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [state, setState] = useState<State>({ status: "loading" });
   const [imgIdx, setImgIdx] = useState(0);
@@ -79,15 +79,11 @@ const ProductDetail = () => {
   const purchasable = isPurchasable(product);
   const isFav = isInWishlist(product.id);
 
-  const addToCart = () => {
-    addItem(product);
-    toast({ title: "Adicionado ao carrinho!", description: product.name });
-    openCart();
-  };
+  const addToCart = () => addProduct(product);
 
   const toggleFav = () => {
     toggleWishlist({ ...product, image: product.image[0] ?? "" });
-    toast({ title: isFav ? "Removido dos favoritos" : "Salvo na lista de desejos!", description: product.name });
+    toast({ title: isFav ? "Removido dos favoritos" : "Salvo nos favoritos", description: product.name });
   };
 
   const share = async () => {
@@ -113,7 +109,7 @@ const ProductDetail = () => {
   const addButton = (
     <Button size="lg" className="h-12 flex-1 text-base md:flex-none md:px-10" disabled={!purchasable} onClick={addToCart}>
       <ShoppingCart className="mr-2 h-5 w-5" />
-      {purchasable ? "Adicionar à sacola" : "Indisponível"}
+      {purchasable ? "Adicionar ao carrinho" : "Indisponível"}
     </Button>
   );
 

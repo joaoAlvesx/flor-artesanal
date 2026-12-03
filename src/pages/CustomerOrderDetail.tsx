@@ -84,7 +84,7 @@ export default function CustomerOrderDetail() {
                     return (
                       <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-0 last:pb-0">
                         {image ? <img src={image} alt="" className="h-16 w-16 rounded-md object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-md bg-muted"><PackageOpen className="text-muted-foreground" /></div>}
-                        <div className="min-w-0 flex-1"><h3 className="truncate font-medium">{item.product_name}</h3><p className="text-sm text-muted-foreground">{item.quantity} × {formatCents(item.unit_price_cents)}</p></div>
+                        <div className="min-w-0 flex-1"><h3 className="font-medium leading-snug">{item.product_name}</h3><p className="text-sm text-muted-foreground">{item.quantity} × {formatCents(item.unit_price_cents)}</p></div>
                         <span className="font-medium">{formatCents(item.line_total_cents ?? item.unit_price_cents * item.quantity)}</span>
                       </div>
                     );

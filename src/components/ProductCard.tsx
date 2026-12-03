@@ -3,7 +3,7 @@ import { Heart, ShoppingCart, Star, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useCart } from "@/context/useCart";
+import { useAddToCart } from "@/hooks/useAddToCart";
 import { useWishlist } from "@/context/useWishlist";
 import { formatPrice, type CatalogProduct } from "@/lib/products";
 import { isPurchasable } from "@/lib/productAvailability";
@@ -13,20 +13,14 @@ type Props = { product: CatalogProduct; producer?: Producer };
 
 const ProductCard = ({ product, producer }: Props) => {
   const { toast } = useToast();
-  const { addItem, openCart } = useCart();
+  const addToCart = useAddToCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const isFav = isInWishlist(product.id);
   const href = `/produto/${encodeURIComponent(product.id)}`;
 
-  const addToCart = () => {
-    addItem(product);
-    toast({ title: "Adicionado ao carrinho!", description: product.name });
-    openCart();
-  };
-
   const toggleFav = () => {
     toggleWishlist({ ...product, image: product.image[0] ?? "" });
-    toast({ title: isFav ? "Removido dos favoritos" : "Salvo na lista de desejos!", description: product.name });
+    toast({ title: isFav ? "Removido dos favoritos" : "Salvo nos favoritos", description: product.name });
   };
 
   return (
@@ -82,7 +76,7 @@ const ProductCard = ({ product, producer }: Props) => {
             )}
           </div>
           {isPurchasable(product) ? (
-            <Button size="icon" variant="outline" className="relative z-20 h-9 w-9 shrink-0" aria-label={`Adicionar ${product.name} ao carrinho`} onClick={addToCart}>
+            <Button size="icon" variant="outline" className="relative z-20 h-9 w-9 shrink-0" aria-label={`Adicionar ${product.name} ao carrinho`} onClick={() => addToCart(product)}>
               <ShoppingCart className="h-4 w-4" />
             </Button>
           ) : (
