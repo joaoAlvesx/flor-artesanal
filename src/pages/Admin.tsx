@@ -231,6 +231,7 @@ const Admin = () => {
     setMelhorEnvioLoading(true);
     try {
       setMelhorEnvioStatus(await refreshMelhorEnvioAuthorization());
+      setMelhorEnvioFailed(false);
       toast({ title: "Token do Melhor Envio renovado" });
     } catch (error) {
       toast({

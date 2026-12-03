@@ -42,14 +42,13 @@ export default function AdminAttention({ melhorEnvio, melhorEnvioFailed }: { mel
       <Card>
         <CardHeader><CardTitle className="font-artisan">Integração de frete</CardTitle></CardHeader>
         <CardContent>
-          {shipping ? (
+          {melhorEnvioFailed ? <p>Não foi possível consultar o Melhor Envio. Confira em Integrações.</p> : shipping ? (
             <div className="space-y-1">
               <Badge variant={shipping.severity === "error" ? "destructive" : "secondary"}>{shipping.severity === "error" ? "Frete parado" : "Atenção"}</Badge>
               <p className="font-medium">{shipping.title}</p>
               <p>{shipping.description}</p>
             </div>
-          ) : melhorEnvioFailed ? <p>Não foi possível consultar o Melhor Envio. Confira em Integrações.</p>
-            : !melhorEnvio ? <p role="status">Consultando o Melhor Envio…</p>
+          ) : !melhorEnvio ? <p role="status">Consultando o Melhor Envio…</p>
             : melhorEnvio.mock ? <p>Melhor Envio em modo simulado (ambiente local).</p>
             : melhorEnvio.connection && <p>Autorização válida até {dateFormat.format(new Date(melhorEnvio.connection.refresh_expires_at))}.</p>}
         </CardContent>

@@ -74,6 +74,32 @@ Deno.test("mesmo refresh token sem prazo novo mantém o vencimento conhecido", a
   // Refresh novo: prazo novo
   await storeTokens(admin, { access_token: "a3", refresh_token: "r2", expires_in: 30 * 24 * 3600 }, null, { refresh_token: "r1", refresh_expires_at: at(22) }, now);
   assertEquals(state.stored[1].refresh_expires_at, at(45));
+  // Provedor devolve explicitamente o MESMO refresh sem prazo: também é reaproveitado
+  await storeTokens(admin, { access_token: "a4", refresh_token: "r1", expires_in: 30 * 24 * 3600 }, null, { refresh_token: "r1", refresh_expires_at: at(22) }, now);
+  assertEquals(state.stored[2].refresh_expires_at, at(22));
+});
+
+Deno.test("refresh quase vencendo: access fica entre agora e o refresh (aceito pela tabela)", async () => {
+  const { admin, state } = fakeAdmin({});
+  const refresh = new Date(now + 30_000).toISOString();
+  await storeTokens(admin, { access_token: "a" }, null, { refresh_token: "r1", refresh_expires_at: refresh }, now);
+  const access = Date.parse(String(state.stored[0].access_expires_at));
+  assertEquals(access > now && access < Date.parse(refresh), true);
+  // Menos de 2 s: pede nova autorização em vez de gravar algo inválido
+  await assertRejects(
+    () => storeTokens(admin, { access_token: "a" }, null, { refresh_token: "r1", refresh_expires_at: new Date(now + 1000).toISOString() }, now),
+    Error, "autorize",
+  );
+});
+
+Deno.test("primeiro login: refresh mais curto que o access não é alongado", async () => {
+  const { admin, state } = fakeAdmin({});
+  await storeTokens(admin, { access_token: "a", refresh_token: "r", expires_in: 30 * 24 * 3600, refresh_token_expires_in: 10 * 24 * 3600 }, "admin", undefined, now);
+  assertEquals(state.stored[0].refresh_expires_at, at(10));
+  assertEquals(state.stored[0].access_expires_at, new Date(Date.parse(at(10)) - 60_000).toISOString());
+  // Padrão 30/45
+  await storeTokens(admin, { access_token: "a", refresh_token: "r" }, "admin", undefined, now);
+  assertEquals([state.stored[1].access_expires_at, state.stored[1].refresh_expires_at], [at(30), at(45)]);
 });
 
 const env = { SUPABASE_URL: "http://127.0.0.1:54321", MELHOR_ENVIO_CLIENT_ID: "c", MELHOR_ENVIO_CLIENT_SECRET: "s", MELHOR_ENVIO_USER_AGENT: "teste teste@example.com", MELHOR_ENVIO_MOCK: "false", MELHOR_ENVIO_ENV: "sandbox" };
@@ -99,6 +125,20 @@ Deno.test("após o claim, renovação feita por outra chamada é reaproveitada (
     assertEquals(await getMelhorEnvioAccessToken(admin, true), "novo-de-outro");
     assertEquals(calls.length, 0);
     assertEquals(state.released, 1);
+  });
+});
+
+Deno.test("após o claim, access já renovado por outra chamada (mesmo refresh) é reaproveitado", async () => {
+  await withEnvAndFetch(async (calls) => {
+    const { admin, state } = fakeAdmin({ access_token: "antigo", refresh_token: "r-antigo", access_expires_at: at(5, Date.now()), refresh_expires_at: at(20, Date.now()) });
+    let reads = 0;
+    const original = (admin as { rpc: (n: string, a?: Record<string, unknown>) => Promise<unknown> }).rpc;
+    (admin as { rpc: unknown }).rpc = (name: string, args?: Record<string, unknown>) => {
+      if (name === "get_melhor_envio_oauth_tokens" && ++reads === 2) state.tokens = { ...state.tokens, access_token: "access-de-outro", access_expires_at: at(30, Date.now()) };
+      return original(name, args);
+    };
+    assertEquals(await getMelhorEnvioAccessToken(admin, true), "access-de-outro");
+    assertEquals(calls.length, 0);
   });
 });
 

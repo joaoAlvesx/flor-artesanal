@@ -153,25 +153,30 @@ export async function storeTokens(
   now = Date.now(),
 ): Promise<void> {
   const accessToken = tokenString(payload.access_token, "access_token");
-  const newRefreshToken = typeof payload.refresh_token === "string" && payload.refresh_token ? payload.refresh_token : null;
-  const refreshToken = newRefreshToken ?? previous?.refresh_token;
+  const returnedRefreshToken = typeof payload.refresh_token === "string" && payload.refresh_token ? payload.refresh_token : null;
+  const refreshToken = returnedRefreshToken ?? previous?.refresh_token;
   if (!refreshToken) {
     throw new MelhorEnvioError("MELHOR_ENVIO_TOKEN_ERROR", "Resposta OAuth sem refresh_token.", 502);
   }
 
-  const accessLifetime = positiveSeconds(payload.expires_in, 30 * 24 * 60 * 60);
-  let accessExpiresAt = new Date(now + accessLifetime * 1000);
-  let refreshExpiresAt: Date;
-  if (newRefreshToken || payload.refresh_token_expires_in !== undefined || !previous) {
-    const refreshLifetime = positiveSeconds(payload.refresh_token_expires_in, 45 * 24 * 60 * 60);
-    refreshExpiresAt = new Date(now + Math.max(refreshLifetime, accessLifetime + 60) * 1000);
-  } else {
-    // Mesmo refresh token sem prazo novo: o vencimento conhecido continua valendo (não inventar mais 45 dias).
-    // A tabela exige refresh > access, então o access fica limitado a 1 minuto antes do refresh.
-    refreshExpiresAt = new Date(previous.refresh_expires_at);
-    const cap = refreshExpiresAt.getTime() - 60 * 1000;
-    if (accessExpiresAt.getTime() > cap) accessExpiresAt = new Date(cap);
+  // Prazo do refresh: o informado pelo provedor; se ele reaproveitou o mesmo refresh sem prazo novo,
+  // o vencimento já conhecido (não inventar mais 45 dias); senão o padrão de 45 dias.
+  const reused = previous !== undefined && refreshToken === previous.refresh_token;
+  const refreshExpiresAt = payload.refresh_token_expires_in !== undefined
+    ? new Date(now + positiveSeconds(payload.refresh_token_expires_in, 45 * 24 * 60 * 60) * 1000)
+    : reused
+      ? new Date(previous.refresh_expires_at)
+      : new Date(now + 45 * 24 * 60 * 60 * 1000);
+
+  // A tabela exige now < access < refresh. O access nunca passa do refresh: margem de até 1 min,
+  // menor quando o refresh está quase vencendo (sem jogar o access para o passado).
+  const refreshLeft = refreshExpiresAt.getTime() - now;
+  if (!(refreshLeft >= 2000)) {
+    throw new MelhorEnvioError("MELHOR_ENVIO_REAUTH_REQUIRED", "O refresh token expirou; autorize a aplicação novamente.", 409);
   }
+  const accessLifetime = positiveSeconds(payload.expires_in, 30 * 24 * 60 * 60);
+  const accessCap = refreshExpiresAt.getTime() - Math.min(60 * 1000, Math.floor(refreshLeft / 2));
+  const accessExpiresAt = new Date(Math.min(now + accessLifetime * 1000, accessCap));
 
   const { error } = await admin.rpc("store_melhor_envio_oauth_tokens", {
     access_token: accessToken,
@@ -256,8 +261,10 @@ export async function getMelhorEnvioAccessToken(
     // Outra chamada pode ter renovado entre a leitura e o claim: usar o resultado dela, sem gastar o refresh antigo
     const current = await readStoredTokens(admin);
     if (!current) throw new MelhorEnvioError("MELHOR_ENVIO_NOT_AUTHORIZED", "Autorize a aplicação do Melhor Envio primeiro.", 409);
-    if (current.refresh_token !== stored.refresh_token && accessTokenIsUsable(current)) {
-      await admin.rpc("release_melhor_envio_token_refresh");
+    if ((current.refresh_token !== stored.refresh_token || current.access_token !== stored.access_token) && accessTokenIsUsable(current)) {
+      const { error: releaseError } = await admin.rpc("release_melhor_envio_token_refresh");
+      // O lock expira sozinho em 2 min; o token renovado por outra chamada continua válido
+      if (releaseError) console.warn("Não foi possível liberar o lock de renovação do Melhor Envio.");
       return current.access_token;
     }
     const payload = await requestToken(new URLSearchParams({
