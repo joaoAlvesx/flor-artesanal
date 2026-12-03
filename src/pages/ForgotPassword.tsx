@@ -56,10 +56,10 @@ export default function ForgotPassword() {
           )}
           <div className="space-y-2">
             <Label htmlFor="recovery-email">E-mail</Label>
-            <Input id="recovery-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <Input id="recovery-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </div>
           <TurnstileWidget ref={widget} onToken={setCaptchaToken} />
-          <Button type="submit" className="w-full" disabled={!captchaToken || submitting}>
+          <Button type="submit" size="lg" className="w-full" disabled={!captchaToken || submitting}>
             {submitting && <LoaderCircle className="animate-spin" />} Enviar link de recuperação
           </Button>
           <Link to="/entrar" className="block text-center text-sm text-primary-text hover:underline">Voltar para o login</Link>

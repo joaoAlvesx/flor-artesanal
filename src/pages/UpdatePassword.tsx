@@ -3,9 +3,9 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import AuthCardLayout from "@/components/AuthCardLayout";
+import PasswordInput from "@/components/PasswordInput";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
@@ -45,14 +45,14 @@ export default function UpdatePassword() {
         )}
         <div className="space-y-2">
           <Label htmlFor="new-password">Nova senha</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <PasswordInput id="new-password" autoComplete="new-password" minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} required />
           <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="password-confirmation">Confirmar nova senha</Label>
-          <Input id="password-confirmation" type="password" autoComplete="new-password" minLength={10} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+          <PasswordInput id="password-confirmation" autoComplete="new-password" minLength={10} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
         </div>
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
           {submitting && <LoaderCircle className="animate-spin" />} Atualizar senha
         </Button>
       </form>
