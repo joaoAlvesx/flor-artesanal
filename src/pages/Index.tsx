@@ -19,7 +19,7 @@ const Index = () => {
       <Header />
       <main>
         <Hero />
-        <ProducerGrid />
+        <ProducerGrid limit={6} />
         <ProductGrid limit={6} />
         <About />
       </main>

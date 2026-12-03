@@ -32,6 +32,9 @@ const Footer = () => {
               <Link to="/produtos" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Produtos
               </Link>
+              <Link to="/produtores" className="block text-muted-foreground hover:text-primary-text transition-organic">
+                Produtores
+              </Link>
               <Link to="/#sobre" className="block text-muted-foreground hover:text-primary-text transition-organic">
                 Nossa História
               </Link>

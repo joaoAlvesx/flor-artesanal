@@ -8,7 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import logoHeader from "@/assets/logo.svg";
 
 const navLinks = [
-  { href: "/#produtores", label: "Produtores" },
+  { href: "/produtores", label: "Produtores" },
   { href: "/produtos", label: "Produtos" },
   { href: "/#sobre", label: "Sobre Nós" },
 ];
