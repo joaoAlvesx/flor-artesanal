@@ -1,10 +1,11 @@
+import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Heart, ShoppingCart, Trash2 } from "lucide-react";
 import { useWishlist } from "@/context/useWishlist";
 import { useCart } from "@/context/useCart";
-import { formatPrice } from "@/lib/products";
+import { fetchCatalogProducts, formatPrice } from "@/lib/products";
 import { isPurchasable } from "@/lib/productAvailability";
 import { useToast } from "@/hooks/use-toast";
 import type { Product as WishlistProduct } from "@/context/useWishlist";
@@ -14,6 +15,20 @@ const WishlistDrawer = () => {
   const { wishlist, isOpen, closeWishlist, removeItem } = useWishlist();
   const { addItem, openCart } = useCart();
   const { toast } = useToast();
+  // Disponibilidade atual vinda do catálogo (a cópia salva no favorito pode estar velha nos dois sentidos).
+  // "failed": consulta falhou, volta ao comportamento antigo (permite adicionar; o carrinho revalida ao abrir).
+  const [live, setLive] = useState<Map<string, CatalogProduct> | "loading" | "failed">("loading");
+  const ids = wishlist.map((p) => p.id).join(",");
+
+  useEffect(() => {
+    if (!isOpen || !ids) return;
+    let active = true;
+    setLive("loading");
+    fetchCatalogProducts(undefined, ids.split(","))
+      .then((products) => { if (active) setLive(new Map(products.map((p) => [p.id, p]))); })
+      .catch(() => { if (active) setLive("failed"); });
+    return () => { active = false; };
+  }, [isOpen, ids]);
 
   const toCatalogProduct = (product: WishlistProduct): CatalogProduct => ({
       ...product,
@@ -24,8 +39,16 @@ const WishlistDrawer = () => {
       checkoutStatus: product.checkoutStatus ?? "draft",
   });
 
+  const current = (product: WishlistProduct) => (live instanceof Map ? live.get(product.id) : undefined);
+  const availability = (product: WishlistProduct): "loading" | "available" | "unavailable" => {
+    if (live === "loading") return "loading";
+    if (live === "failed") return "available";
+    const fresh = current(product);
+    return fresh && isPurchasable(fresh) ? "available" : "unavailable";
+  };
+
   const handleAddToCart = (product: WishlistProduct) => {
-    addItem(toCatalogProduct(product));
+    addItem(current(product) ?? toCatalogProduct(product));
     toast({ title: "Adicionado ao carrinho", description: product.name });
     // Troca de gaveta em vez de empilhar duas
     closeWishlist();
@@ -60,11 +83,10 @@ const WishlistDrawer = () => {
                   <h4 className="truncate text-sm font-medium">{product.name}</h4>
                   <p className="font-semibold text-primary-text">{formatPrice(product.price)}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    {/* Mesma regra do card e da página do produto; o carrinho ainda revalida ao abrir */}
-                    {isPurchasable(toCatalogProduct(product)) ? (
-                      <Button size="sm" variant="outline" className="h-10" onClick={() => handleAddToCart(product)}>
+                                        {availability(product) !== "unavailable" ? (
+                      <Button size="sm" variant="outline" className="h-10" disabled={availability(product) === "loading"} onClick={() => handleAddToCart(product)}>
                         <ShoppingCart className="h-4 w-4" />
-                        Adicionar ao carrinho
+                        {availability(product) === "loading" ? "Verificando…" : "Adicionar ao carrinho"}
                       </Button>
                     ) : (
                       <span className="text-sm text-muted-foreground">Indisponível no momento</span>
