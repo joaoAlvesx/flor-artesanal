@@ -38,10 +38,10 @@ Deno.serve(async (request) => {
     // O perfil anonimizado já bloqueia novos uploads. Remova também fotos de uploads interrompidos.
     // Limite de voltas: se o Storage não apagar, falha com erro em vez de girar até estourar o tempo
     for (let round = 0; ; round++) {
-      if (round === 50) throw new Error("REVIEW_PHOTOS_NOT_REMOVED");
       const { data: files, error: listError } = await admin.rpc("customer_review_files", args);
       if (listError) throw listError;
       if (!files.length) break;
+      if (round === 50) throw new Error("REVIEW_PHOTOS_NOT_REMOVED");
       const { error: storageError } = await admin.storage.from("review-images").remove(
         files.map((file: { path: string }) => file.path),
       );

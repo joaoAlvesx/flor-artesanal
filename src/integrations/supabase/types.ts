@@ -478,6 +478,7 @@ export type Database = {
           product_snapshot: NonNullable<Json>
           quantity: number
           review_folder: string
+          review_hidden: boolean
           unit_price_cents: number
         }
         ComputedFields: never
@@ -492,6 +493,7 @@ export type Database = {
           product_snapshot: NonNullable<Json>
           quantity: number
           review_folder?: string
+          review_hidden?: boolean
           unit_price_cents: number
         }
         Update: {
@@ -505,6 +507,7 @@ export type Database = {
           product_snapshot?: NonNullable<Json>
           quantity?: number
           review_folder?: string
+          review_hidden?: boolean
           unit_price_cents?: number
         }
         Relationships: [
@@ -1490,6 +1493,7 @@ export type Database = {
         Args: { target_order_id: string }
         Returns: undefined
       }
+      review_folder_file_count: { Args: { folder: string }; Returns: number }
       reviewable_items: {
         Args: { target_folder?: string; target_order?: string }
         Returns: {

@@ -14,6 +14,18 @@ export async function removePhotos(folder: string, photos: string[]) {
   if (error) throw new Error("Não foi possível remover as fotos do armazenamento.");
 }
 
+// Sobras de tentativas anteriores (falha ou janela fechada antes da limpeza) contam na cota de 6 arquivos
+// por item: apaga tudo da pasta que a avaliação publicada não usa. Melhor esforço; não impede o salvamento.
+async function removeOrphans(folder: string, keep: string[]) {
+  try {
+    const { data } = await bucket.list(folder, { limit: 100 });
+    const orphans = (data ?? []).map((file) => folder + "/" + file.name).filter((path) => !keep.includes(path));
+    await removePhotos(folder, orphans);
+  } catch {
+    console.error("Não foi possível limpar fotos antigas da avaliação.");
+  }
+}
+
 export async function saveReview(
   itemId: string,
   folder: string,
@@ -24,6 +36,7 @@ export async function saveReview(
   files: File[],
 ) {
   const uploaded: string[] = [];
+  if (files.length) await removeOrphans(folder, previous?.photos ?? []);
   try {
     for (const file of files) {
       const path = folder + "/" + crypto.randomUUID() + ".webp";

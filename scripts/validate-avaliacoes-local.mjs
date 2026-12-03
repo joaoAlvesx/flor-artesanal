@@ -158,7 +158,26 @@ try {
   assert.deepEqual(await stats(), { review_count: 1, average_rating: 5 });
   await ok(owner.from("product_reviews").delete().eq("id", row.id).select().single());
   assert.deepEqual(await visible(), []);
+
+  // Ocultar vale para o item: apagar e publicar de novo não reexibe
+  const again = await ok(write(owner).single());
+  await ok(moderator.rpc("set_review_hidden", { review_id: again.id, hide: true }));
+  await ok(owner.from("product_reviews").delete().eq("id", again.id).select().single());
+  const republished = await ok(write(owner).single());
+  assert.equal(republished.hidden, true);
+  assert.deepEqual(await visible(), []);
+  await ok(owner.from("product_reviews").delete().eq("id", republished.id).select().single());
+
+  // Cota: no máximo 6 arquivos por item, mesmo sem avaliação publicada
+  for (let i = 0; i < 6; i++) {
+    const extra = item.review_folder + "/" + randomUUID() + ".webp";
+    paths.push(extra);
+    await ok(owner.storage.from("review-images").upload(extra, new Blob(["teste"], { type: "image/webp" })));
+  }
+  const seventh = item.review_folder + "/" + randomUUID() + ".webp";
+  assert((await owner.storage.from("review-images").upload(seventh, new Blob(["teste"], { type: "image/webp" }))).error);
   console.log("✓ Entrega por item, autoria, unicidade, fotos, privacidade da vitrine, média e moderação.");
+  console.log("✓ Moderação persiste ao republicar; cota de 6 arquivos por item.");
 } finally {
   if (paths.length) await ok(admin.storage.from("review-images").remove(paths));
   await ok(admin.from("orders").delete().eq("id", order));
