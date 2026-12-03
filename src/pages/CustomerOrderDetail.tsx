@@ -78,7 +78,7 @@ export default function CustomerOrderDetail() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><ReceiptText className="text-primary-text" /> Produtos</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  {items.map((item) => {
+                  <div className="space-y-4">{items.map((item) => {
                     const snapshot = jsonObject(item.product_snapshot);
                     const image = firstImage(snapshot.image);
                     return (
@@ -88,7 +88,7 @@ export default function CustomerOrderDetail() {
                         <span className="font-medium">{formatCents(item.line_total_cents ?? item.unit_price_cents * item.quantity)}</span>
                       </div>
                     );
-                  })}
+                  })}</div>
                   <div className="space-y-2 border-t pt-4 text-sm sm:ml-auto sm:max-w-sm">
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Subtotal</span><span>{formatCents(order.subtotal_amount_cents)}</span></div>
                     <div className="flex justify-between gap-8"><span className="text-muted-foreground">Frete</span><span>{formatCents(order.shipping_amount_cents)}</span></div>

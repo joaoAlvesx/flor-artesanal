@@ -1,6 +1,6 @@
 import { isValidPhone, isValidTaxId } from "@/lib/validation";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
@@ -110,6 +110,53 @@ function paymentMessage(result: PaymentResult): { title: string; description: st
   return { title: "Pagamento criado", description: "Aguardando a confirmação do Mercado Pago.", variant: "default" };
 }
 
+const CARD_CUSTOMIZATION: ComponentProps<typeof CardPayment>["customization"] = {
+  paymentMethods: { minInstallments: 1, maxInstallments: 12, types: { included: ["credit_card", "debit_card", "prepaid_card"] } },
+};
+// shortcut: tempo fixo para considerar que o formulário não carregou; ajustar se clientes em rede lenta reclamarem
+const CARD_READY_TIMEOUT_MS = 20000;
+
+type CardInitialization = { amount: number; payer: { email?: string; identification: { type: string; number: string } } };
+
+// O CardPayment do Mercado Pago recria o formulário (apagando o que foi digitado) sempre que initialization,
+// customization ou os callbacks mudam de referência; por isso tudo aqui é estável entre renderizações.
+// Falha ao iniciar (bloqueador, rede, SDK fora do ar) não chama onError: o SDK só rejeita a promessa,
+// então tratamos como falha o formulário que não fica pronto a tempo.
+function CardForm({ initialization, onSubmit }: {
+  initialization: CardInitialization;
+  onSubmit: (formData: CardFormData, additionalData?: CardAdditionalData) => Promise<void>;
+}) {
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const submitRef = useRef(onSubmit);
+  useLayoutEffect(() => { submitRef.current = onSubmit; });
+  const handleSubmit = useCallback((formData: CardFormData, additionalData?: CardAdditionalData) => submitRef.current(formData, additionalData), []);
+  const handleReady = useCallback(() => setState("ready"), []);
+  // Erro não crítico (ex.: dado do cartão inválido) o próprio formulário mostra no campo
+  const handleError = useCallback((error: { type: string }) => { if (error.type === "critical") setState("failed"); }, []);
+
+  useEffect(() => {
+    if (state !== "loading") return;
+    const timer = window.setTimeout(() => setState("failed"), CARD_READY_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [state, attempt]);
+
+  if (state === "failed") {
+    return (
+      <Alert variant="destructive"><AlertTitle>O formulário do cartão não carregou</AlertTitle><AlertDescription className="space-y-3">
+        <p>Verifique a conexão ou desative bloqueadores de anúncio para este site. Se preferir, pague com Pix.</p>
+        <Button variant="outline" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}><RefreshCw />Tentar novamente</Button>
+      </AlertDescription></Alert>
+    );
+  }
+  return (
+    <>
+      {state === "loading" && <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Carregando formulário do cartão…</p>}
+      <CardPayment key={attempt} initialization={initialization} customization={CARD_CUSTOMIZATION} locale="pt-BR" onReady={handleReady} onSubmit={handleSubmit} onError={handleError} />
+    </>
+  );
+}
+
 export default function Checkout() {
   useDocumentTitle("Finalizar pedido");
   const { items, clear, refreshCart, catalogState } = useCart();
@@ -136,6 +183,13 @@ export default function Checkout() {
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [selections, setSelections] = useState<Record<string, number>>({});
   const [session, setSession] = useState<CheckoutSession | null>(null);
+  const cardAmount = session ? session.order.totalCents / 100 : 0;
+  const payerEmail = profile?.email ?? undefined;
+  const payerDocument = (profile?.tax_id ?? "").replace(/\D/g, "");
+  const cardInitialization = useMemo<CardInitialization>(() => ({
+    amount: cardAmount,
+    payer: { email: payerEmail, identification: { type: payerDocument.length === 14 ? "CNPJ" : "CPF", number: payerDocument } },
+  }), [cardAmount, payerEmail, payerDocument]);
   const [payment, setPayment] = useState<PaymentResult | null>(null);
   // Itens do pedido reservado (o carrinho pode mudar depois da reserva)
   const [orderItems, setOrderItems] = useState<CustomerOrderItem[] | null>(null);
@@ -551,13 +605,7 @@ export default function Checkout() {
                               <iframe sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation" referrerPolicy="no-referrer" title="Autenticação do cartão" src={payment.payment.challengeUrl} className="h-[520px] w-full rounded-lg border" /></div>
                           ) : (
                             <div className={busy === "card" ? "pointer-events-none opacity-70" : ""}>
-                              <CardPayment
-                                initialization={{ amount: session.order.totalCents / 100, payer: { email: profile?.email ?? undefined, identification: { type: (profile?.tax_id ?? "").replace(/\D/g, "").length === 14 ? "CNPJ" : "CPF", number: (profile?.tax_id ?? "").replace(/\D/g, "") } } }}
-                                customization={{ paymentMethods: { minInstallments: 1, maxInstallments: 12, types: { included: ["credit_card", "debit_card", "prepaid_card"] } } }}
-                                locale="pt-BR"
-                                onSubmit={payWithCard}
-                                onError={() => toast({ title: "Não foi possível carregar o formulário do cartão", variant: "destructive" })}
-                              />
+                              <CardForm initialization={cardInitialization} onSubmit={payWithCard} />
                             </div>
                           )}
                         </TabsContent>
