@@ -96,6 +96,8 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Campos travados durante o envio: a recuperação de conflito parte do rascunho enviado */}
+      <fieldset disabled={saving} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-name`}>Nome da propriedade / loja *</Label>
         <Input id={`${idPrefix}-name`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
@@ -130,6 +132,7 @@ export default function ProducerProfileForm({ producer, idPrefix, submitLabel, o
         {image && <p className="text-xs text-muted-foreground">Nova foto: {image.name}</p>}
         {form.image && <img src={form.image} alt="Foto atual" className="h-24 w-24 rounded-md object-cover" />}
       </div>
+      </fieldset>
       <Button type="submit" size="lg" className="w-full" disabled={saving}>
         {saving && <LoaderCircle className="animate-spin" aria-hidden="true" />}
         {saving ? "Salvando…" : submitLabel}

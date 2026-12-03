@@ -536,6 +536,8 @@ const Admin = () => {
       const result = await deleteProducer(producer.id);
       if (result === "ok" || result === "not-found") {
         toast({ title: result === "ok" ? "Produtor excluído" : "Este produtor já tinha sido excluído", description: producer.name });
+        // Sai da lista já: a aba Expedição não pode usar o ID excluído enquanto a recarga não termina
+        setProducers((list) => list.filter((p) => p.id !== producer.id));
         // A aba Expedição não pode continuar apontando para o produtor que saiu
         if (currentUser) fetchData(currentUser.id, isSuperAdmin);
       } else {
