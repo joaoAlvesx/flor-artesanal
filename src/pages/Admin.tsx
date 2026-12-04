@@ -724,28 +724,28 @@ const Admin = () => {
         })()}
         <Tabs defaultValue="products" className="space-y-8">
           <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-4 lg:grid-cols-7" : "h-auto max-w-2xl grid-cols-2 sm:grid-cols-4"}`}>
-            <TabsTrigger value="products" className="flex items-center gap-2">
+            <TabsTrigger value="products" className="flex min-h-11 items-center gap-2">
               <Package className="h-4 w-4" /> Seus Produtos
             </TabsTrigger>
-            <TabsTrigger value="settings" className="flex items-center gap-2">
+            <TabsTrigger value="settings" className="flex min-h-11 items-center gap-2">
               {isSuperAdmin ? <UserCheck className="h-4 w-4" /> : <Store className="h-4 w-4" />}
               {isSuperAdmin ? "Gerenciar Produtores" : "Dados da Sua Loja"}
             </TabsTrigger>
-            <TabsTrigger value="orders" className="flex items-center gap-2">
+            <TabsTrigger value="orders" className="flex min-h-11 items-center gap-2">
               <ClipboardList className="h-4 w-4" /> Pedidos
             </TabsTrigger>
-            <TabsTrigger value="fulfillment" className="flex items-center gap-2">
+            <TabsTrigger value="fulfillment" className="flex min-h-11 items-center gap-2">
               <Truck className="h-4 w-4" /> Expedição
             </TabsTrigger>
             {isSuperAdmin && (
-              <TabsTrigger value="integrations" className="flex items-center gap-2">
+              <TabsTrigger value="integrations" className="flex min-h-11 items-center gap-2">
                 <PlugZap className="h-4 w-4" /> Integrações
               </TabsTrigger>
             )}
             {isSuperAdmin && <TabsTrigger className="min-h-11" value="reviews">Avaliações</TabsTrigger>}
-            {isSuperAdmin && <TabsTrigger value="attention">Requer atenção</TabsTrigger>}
+            {isSuperAdmin && <TabsTrigger className="min-h-11" value="attention">Requer atenção</TabsTrigger>}
           </TabsList>
-          <TabsContent value="orders"><FulfillmentOrders showProducer={isSuperAdmin} /></TabsContent>
+          {currentUser && <TabsContent value="orders"><FulfillmentOrders userId={currentUser.id} showProducer={isSuperAdmin} /></TabsContent>}
           {isSuperAdmin && <TabsContent value="reviews"><ProductReviews moderate /></TabsContent>}
           {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioStatus} melhorEnvioFailed={melhorEnvioFailed} /></TabsContent>}
 

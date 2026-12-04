@@ -39,16 +39,26 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   shipment public.shipments;
+  target_order uuid;
 begin
   if next_status not in ('shipped', 'delivered') then
     raise exception 'INVALID_SHIPMENT_STATUS';
   end if;
+  select order_id into target_order from public.shipments where id = target_shipment;
+  -- Mesma ordem de trava do estorno (pedido, depois remessa): um estorno simultâneo ou vê a remessa já
+  -- entregue (e gera o alerta de devolução) ou faz esta marcação falhar com o pedido não pago.
+  perform 1 from public.orders where id = target_order and status = 'paid' for update;
+  if not found then
+    -- Sem revelar a remessa a quem não a gerencia
+    if target_order is null or not exists (select 1 from public.shipments s where s.id = target_shipment
+        and (public.has_role('super_admin') or public.can_manage_producer(s.producer_id))) then
+      raise exception 'SHIPMENT_NOT_FOUND';
+    end if;
+    raise exception 'ORDER_NOT_PAID';
+  end if;
   select * into shipment from public.shipments where id = target_shipment for update;
   if not found or not (public.has_role('super_admin') or public.can_manage_producer(shipment.producer_id)) then
     raise exception 'SHIPMENT_NOT_FOUND';
-  end if;
-  if not public.order_is_paid(shipment.order_id) then
-    raise exception 'ORDER_NOT_PAID';
   end if;
   -- Só avança: entregue é final; enviado não volta a enviado; cancelado não muda
   if shipment.status in ('delivered', 'cancelled') or shipment.status = next_status then
@@ -68,3 +78,20 @@ end;
 $$;
 revoke all on function public.set_shipment_status(uuid, public.shipment_status) from public, anon;
 grant execute on function public.set_shipment_status(uuid, public.shipment_status) to authenticated;
+
+-- Enviado e entregue não voltam atrás por nenhuma rotina (ex.: a impressão de etiqueta do fulfillment-worker
+-- grava label_created, e uma falha de rastreio grava label_error, só pelo id da remessa). Entregue só muda
+-- para cancelado; enviado só avança para entregue ou cancelado.
+create function public.keep_shipment_progress() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (old.status = 'delivered' and new.status not in ('delivered', 'cancelled'))
+    or (old.status = 'shipped' and new.status not in ('shipped', 'delivered', 'cancelled')) then
+    new.status := old.status;
+    new.label_error := old.label_error;
+  end if;
+  return new;
+end;
+$$;
+create trigger keep_shipment_progress before update of status on public.shipments
+  for each row execute function public.keep_shipment_progress();

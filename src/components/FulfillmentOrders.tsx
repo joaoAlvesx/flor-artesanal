@@ -24,11 +24,12 @@ function statusLabel(shipment: Shipment) {
   return { text: "A enviar", variant: "outline" as const };
 }
 
-export default function FulfillmentOrders({ showProducer }: { showProducer: boolean }) {
+// userId na chave: ao trocar de conta na mesma aba, a lista de outra pessoa não aparece nem por um instante
+export default function FulfillmentOrders({ userId, showProducer }: { userId: string; showProducer: boolean }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const query = useQuery({
-    queryKey: ["fulfillment-shipments"],
+    queryKey: ["fulfillment-shipments", userId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("list_fulfillment_shipments");
       if (error) throw error;
@@ -43,7 +44,7 @@ export default function FulfillmentOrders({ showProducer }: { showProducer: bool
       if (error) throw error;
       toast({
         title: next === "delivered" ? "Pedido marcado como entregue" : "Pedido marcado como enviado",
-        description: next === "delivered" ? `Pedido #${shipment.order_number}: o cliente já pode avaliar os produtos.` : `Pedido #${shipment.order_number}`,
+        description: `Pedido #${shipment.order_number}${showProducer ? ` · ${shipment.producer_name}` : ""}${next === "delivered" ? ": o cliente já pode avaliar os produtos." : ""}`,
       });
     } catch {
       toast({ title: "Não foi possível atualizar o pedido", description: "Ele pode ter sido alterado por outra pessoa. A lista foi atualizada.", variant: "destructive" });
@@ -67,8 +68,8 @@ export default function FulfillmentOrders({ showProducer }: { showProducer: bool
             <Button variant="outline" className="min-h-11" onClick={() => query.refetch()}>Tentar novamente</Button>
           </div>
         )}
-        {query.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido pago ainda.</p>}
-        {query.data?.map((shipment) => {
+        {!query.isError && query.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido pago ainda.</p>}
+        {!query.isError && query.data?.map((shipment) => {
           const status = statusLabel(shipment);
           const items = (Array.isArray(shipment.items) ? shipment.items : []) as Item[];
           const working = busy === shipment.shipment_id;
@@ -103,7 +104,9 @@ export default function FulfillmentOrders({ showProducer }: { showProducer: bool
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Confirmar entrega do pedido #{shipment.order_number}?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                          Confirmar entrega do pedido #{shipment.order_number}{showProducer ? ` (${shipment.producer_name})` : ""}?
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
                           Marque só depois que o cliente recebeu. Isso não pode ser desfeito pelo painel e libera a avaliação dos produtos.
                         </AlertDialogDescription>
