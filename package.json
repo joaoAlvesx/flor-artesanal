@@ -27,7 +27,8 @@
     "validate:catalogo": "node --experimental-strip-types scripts/validate-catalogo-local.mjs",
     "validate:aceite": "node scripts/validate-aceite-local.mjs",
     "validate:avaliacoes": "node --experimental-strip-types scripts/check-review-photos.mjs && node scripts/validate-avaliacoes-local.mjs",
-    "validate:entrega": "node scripts/validate-entrega-local.mjs"
+    "validate:entrega": "node scripts/validate-entrega-local.mjs",
+    "validate:emails": "node scripts/validate-emails-local.mjs"
   },
   "dependencies": {
     "@mercadopago/sdk-react": "^1.0.7",

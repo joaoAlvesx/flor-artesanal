@@ -47,6 +47,9 @@ verify_jwt = true
 [functions.mercadopago-webhook]
 verify_jwt = false
 
+[functions.order-emails]
+verify_jwt = false
+
 [functions.fulfillment-worker]
 verify_jwt = true
 
