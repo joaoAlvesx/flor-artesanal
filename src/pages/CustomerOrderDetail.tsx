@@ -42,7 +42,9 @@ export default function CustomerOrderDetail() {
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   useDocumentTitle(order ? `Pedido #${order.order_number}` : "Pedido");
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
-  const [shipments, setShipments] = useState<CustomerShipment[] | null>([]);
+  // Remessas ligadas ao pedido consultado: undefined = carregando (mostra "Pago"), null = falhou
+  const [delivery, setDelivery] = useState<{ orderId: string; list: CustomerShipment[] | null } | null>(null);
+  const shipments = delivery?.orderId === id ? delivery.list : undefined;
   const [shipmentsAttempt, setShipmentsAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -67,8 +69,8 @@ export default function CustomerOrderDetail() {
   useEffect(() => {
     let active = true;
     void loadCustomerShipments(id)
-      .then((delivery) => { if (active) setShipments(delivery); })
-      .catch(() => { if (active) setShipments(null); });
+      .then((list) => { if (active) setDelivery({ orderId: id, list }); })
+      .catch(() => { if (active) setDelivery({ orderId: id, list: null }); });
     return () => { active = false; };
   }, [id, shipmentsAttempt]);
 
@@ -95,7 +97,7 @@ export default function CustomerOrderDetail() {
                 <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{order.status === "paid" && shipments ? deliverySummary(shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
 
-              {order.status === "paid" && !shipments && (
+              {order.status === "paid" && shipments === null && (
                 <Alert>
                   <AlertDescription className="flex flex-wrap items-center gap-2">
                     Não foi possível consultar o andamento da entrega.
