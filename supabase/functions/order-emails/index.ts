@@ -9,8 +9,9 @@ import { createAdminClient } from "../_shared/supabase.ts";
 const FROM = "Gostodumatu <pedidos@mail.gostodumatu.com.br>";
 const REPLY_TO = "contato@gostodumatu.com.br";
 const MAX_ATTEMPTS = 5;
+const BATCH_SIZE = 20;
 
-type QueueRow = { id: string; order_id: string; shipment_id: string | null; kind: EmailKind; attempts: number; created_at: string };
+type QueueRow = { id: string; order_id: string; shipment_id: string | null; kind: EmailKind; attempts: number };
 type Admin = ReturnType<typeof createAdminClient>;
 
 // Mensagens só com códigos: nada de corpo de resposta ou erro bruto (podem conter o e-mail do cliente)
@@ -88,8 +89,6 @@ Deno.serve(async (request) => {
     return errorResponse("UNAUTHORIZED", "Assinatura do agendamento inválida ou expirada.", 401);
   }
   const admin = createAdminClient();
-  const { data: rows, error } = await admin.rpc("claim_order_emails", { batch_size: 20 });
-  if (error) return errorResponse("QUEUE_ERROR", "Não foi possível ler a fila de e-mails.", 500);
 
   const result = { sent: 0, retry: 0, failed: 0, skipped: 0, unsaved: 0 };
   // Falha ao gravar o resultado: a linha fica em 'sending' e volta em 10 min; a Idempotency-Key evita duplicar
@@ -102,9 +101,13 @@ Deno.serve(async (request) => {
     }
     return true;
   };
-  // UPDATE ... RETURNING não garante ordem: "enviado" antes de "entregue" no mesmo lote
-  const queue = (rows as QueueRow[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  for (const row of queue) {
+  // Reserva um por vez, logo antes de enviar: se a função cair, só o e-mail em andamento fica travado.
+  // A reserva segue a ordem de criação ("enviado" antes de "entregue").
+  for (let i = 0; i < BATCH_SIZE; i += 1) {
+    const { data: rows, error } = await admin.rpc("claim_order_emails", { batch_size: 1 });
+    if (error) return errorResponse("QUEUE_ERROR", "Não foi possível ler a fila de e-mails.", 500);
+    const row = (rows as QueueRow[])[0];
+    if (!row) break;
     try {
       await send(row, await render(admin, row));
       if (await save(row.id, { status: "sent", sent_at: new Date().toISOString(), last_error: null })) result.sent += 1;

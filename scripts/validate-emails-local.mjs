@@ -80,6 +80,18 @@ try {
   assert.equal(result.failed, 1, JSON.stringify(result));
   assert.equal(sql(`select attempts from public.order_emails where order_id = '${noEmail.order}' and kind = 'shipment_delivered'`), "2");
 
+  // A função caiu com um lote na fila: só o e-mail em andamento fica reservado, os outros seguem intactos
+  const c = syntheticOrder("jsonb_set(customer_snapshot, '{email}', '\"cliente@example.invalid\"')");
+  sql(`update public.orders set status = 'paid', paid_at = now() where id = '${c.order}'`);
+  sql(`update public.shipments set shipped_at = now() where id = '${c.shipment}'`);
+  assert.equal(sql("select count(*) from public.claim_order_emails(1)"), "1");
+  assert.equal(sql(`select string_agg(kind || ':' || status || ':' || attempts, ',' order by kind) from public.order_emails where order_id = '${c.order}'`),
+    "order_paid:sending:0,shipment_shipped:pending:0");
+  sql(`update public.order_emails set claimed_at = now() - interval '11 minutes' where order_id = '${c.order}' and status = 'sending'`);
+  result = await run();
+  assert.equal(result.sent, 2, JSON.stringify(result));
+  assert.equal(queue(c.order), "order_paid:sent,shipment_shipped:sent");
+
   // O que já saiu não sai de novo; usuários comuns não leem a fila
   assert.deepEqual(await run(), { sent: 0, retry: 0, failed: 0, skipped: 0, unsaved: 0 });
   assert.equal(sql("select has_table_privilege('authenticated', 'public.order_emails', 'select')"), "f");
