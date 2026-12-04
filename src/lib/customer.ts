@@ -144,7 +144,8 @@ export async function deleteCustomerAddress(address: CustomerAddress): Promise<v
 }
 
 export type CustomerShipment = Database["public"]["Functions"]["customer_shipments"]["Returns"][number];
-export type OrderWithShipments = CustomerOrder & { shipments: CustomerShipment[] };
+// shipments null: a consulta das remessas falhou (o pedido aparece com o status do pagamento)
+export type OrderWithShipments = CustomerOrder & { shipments: CustomerShipment[] | null };
 
 export async function loadCustomerShipments(orderId?: string): Promise<CustomerShipment[]> {
   const shipments: CustomerShipment[] = [];
@@ -162,9 +163,10 @@ export async function loadCustomerOrders(): Promise<OrderWithShipments[]> {
   const userId = await requireUserId();
   const [orders, shipments] = await Promise.all([
     supabase.from("orders").select("*").eq("customer_id", userId).order("created_at", { ascending: false }),
-    loadCustomerShipments(),
+    loadCustomerShipments().catch(() => null),
   ]);
   if (orders.error) throw orders.error;
+  if (!shipments) return orders.data.map(order => ({ ...order, shipments: null }));
   const byOrder = new Map<string, CustomerShipment[]>();
   for (const shipment of shipments) {
     const group = byOrder.get(shipment.order_id) ?? [];
@@ -174,11 +176,19 @@ export async function loadCustomerOrders(): Promise<OrderWithShipments[]> {
   return orders.data.map(order => ({ ...order, shipments: byOrder.get(order.id) ?? [] }));
 }
 
+// O rastreio do Melhor Envio grava as datas sem mudar o status; a marcação manual muda os dois
+function progress(s: CustomerShipment): "cancelled" | "delivered" | "shipped" | "preparing" {
+  if (s.status === "cancelled") return "cancelled";
+  if (s.status === "delivered" || s.delivered_at) return "delivered";
+  if (s.status === "shipped" || s.shipped_at) return "shipped";
+  return "preparing";
+}
+
 export function deliverySummary(shipments: CustomerShipment[]): string {
   if (!shipments.length) return "Preparando envio";
-  if (shipments.every(s => s.status === "cancelled")) return "Cancelado";
-  const delivered = shipments.every(s => s.status === "delivered");
-  const dispatched = shipments.filter(s => s.status === "shipped" || s.status === "delivered");
+  if (shipments.every(s => progress(s) === "cancelled")) return "Cancelado";
+  const delivered = shipments.every(s => progress(s) === "delivered");
+  const dispatched = shipments.filter(s => progress(s) === "shipped" || progress(s) === "delivered");
   if (dispatched.length === shipments.length) {
     const dates = shipments.map(s => delivered ? s.delivered_at : s.shipped_at);
     const label = delivered ? "Entregue" : "Enviado";
@@ -187,7 +197,7 @@ export function deliverySummary(shipments: CustomerShipment[]): string {
     return label + " em " + new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(latest);
   }
   if (dispatched.length) return "Parcialmente enviado";
-  if (shipments.some(s => s.status === "cancelled")) return "Parcialmente cancelado";
+  if (shipments.some(s => progress(s) === "cancelled")) return "Parcialmente cancelado";
   return "Preparando envio";
 }
 

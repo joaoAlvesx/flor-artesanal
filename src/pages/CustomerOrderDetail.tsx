@@ -42,7 +42,8 @@ export default function CustomerOrderDetail() {
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   useDocumentTitle(order ? `Pedido #${order.order_number}` : "Pedido");
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
-  const [shipments, setShipments] = useState<CustomerShipment[]>([]);
+  const [shipments, setShipments] = useState<CustomerShipment[] | null>([]);
+  const [shipmentsAttempt, setShipmentsAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -50,17 +51,26 @@ export default function CustomerOrderDetail() {
     let active = true;
     setLoading(true);
     setErrorMessage("");
-    void Promise.all([loadCustomerOrder(id), loadCustomerShipments(id)])
-      .then(([data, delivery]) => {
+    void loadCustomerOrder(id)
+      .then((data) => {
         if (!active) return;
-        setShipments(delivery);
         setOrder(data.order);
         setItems(data.items);
       })
-      .catch((error) => { if (active) setErrorMessage(error instanceof Error ? error.message : "Pedido não encontrado."); })
+      // "Pedido não encontrado." só quando a consulta confirmou a ausência; erro do banco/rede é outra coisa
+      .catch((error) => { if (active) setErrorMessage(error instanceof Error && error.message === "Pedido não encontrado." ? error.message : "Não foi possível carregar o pedido. Verifique sua conexão e tente novamente."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id]);
+
+  // Andamento da entrega à parte: se só ele falhar, o pedido continua visível
+  useEffect(() => {
+    let active = true;
+    void loadCustomerShipments(id)
+      .then((delivery) => { if (active) setShipments(delivery); })
+      .catch(() => { if (active) setShipments(null); });
+    return () => { active = false; };
+  }, [id, shipmentsAttempt]);
 
   const address = order ? jsonObject(order.shipping_address_snapshot) : {};
 
@@ -72,7 +82,7 @@ export default function CustomerOrderDetail() {
         <div className="max-w-4xl">
           <Button asChild variant="ghost" className="mb-4 -ml-4 min-h-11"><Link to="/minha-conta/pedidos"><ArrowLeft /> Voltar aos pedidos</Link></Button>
           {loading ? (
-            <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+            <div role="status" className="flex justify-center py-24"><LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-primary-text" /><span className="sr-only">Carregando pedido</span></div>
           ) : errorMessage || !order ? (
             <Alert variant="destructive"><PackageOpen className="h-4 w-4" /><AlertDescription>{errorMessage || "Pedido não encontrado."}</AlertDescription></Alert>
           ) : (
@@ -82,10 +92,19 @@ export default function CustomerOrderDetail() {
                   <h2 className="font-artisan text-3xl font-semibold">Pedido #{order.order_number}</h2>
                   <p className="text-sm text-muted-foreground">Realizado em {formatDateTime(order.created_at)}</p>
                 </div>
-                <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{order.status === "paid" ? deliverySummary(shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
+                <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{order.status === "paid" && shipments ? deliverySummary(shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
 
-              {order.status === "paid" && shipments.length > 0 && (
+              {order.status === "paid" && !shipments && (
+                <Alert>
+                  <AlertDescription className="flex flex-wrap items-center gap-2">
+                    Não foi possível consultar o andamento da entrega.
+                    <Button variant="outline" className="min-h-11" onClick={() => setShipmentsAttempt((n) => n + 1)}>Tentar novamente</Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {order.status === "paid" && shipments && shipments.length > 0 && (
                 <Card>
                   <CardHeader><CardTitle className="font-artisan">Entrega por produtor</CardTitle></CardHeader>
                   <CardContent>

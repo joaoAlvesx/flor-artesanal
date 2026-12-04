@@ -78,9 +78,9 @@ export default function CustomerOrders() {
                       <div className="min-w-0 flex-1">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
                           <h3 className="font-semibold">Pedido #{order.order_number}</h3>
-                          <Badge variant={orderStatusVariant(order.status)}>{order.status === "paid" ? deliverySummary(order.shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
+                          <Badge variant={orderStatusVariant(order.status)}>{order.status === "paid" && order.shipments ? deliverySummary(order.shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
                         </div>
-                        {order.status === "paid" && order.shipments.length === 1 && order.shipments[0].tracking_code && (
+                        {order.status === "paid" && order.shipments?.length === 1 && order.shipments[0].tracking_code && (
                           <p className="break-all text-sm">Rastreio: {order.shipments[0].tracking_code}</p>
                         )}
                         <p className="text-sm text-muted-foreground">Realizado em {formatDateTime(order.created_at)}</p>
