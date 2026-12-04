@@ -372,15 +372,16 @@ export function tokenRenewalDue(accessExpiresAt: string, refreshExpiresAt: strin
 // O segredo em si não vai para a fila do pg_net; uma assinatura vazada só vale por 5 minutos
 // e só consegue pedir uma renovação, que é inofensiva (não renova se não estiver na janela).
 export const CRON_SIGNATURE_MAX_AGE_SECONDS = 300;
-export async function cronSignature(secret: string, timestamp: string): Promise<string> {
+// purpose separa as tarefas agendadas que usam o mesmo segredo (renovação, e-mails de pedido)
+export async function cronSignature(secret: string, timestamp: string, purpose = "scheduled-refresh"): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}:scheduled-refresh`));
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}:${purpose}`));
   return Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-export async function validCronSignature(secret: string, timestamp: string | null, signature: string | null, nowSeconds = Math.floor(Date.now() / 1000)): Promise<boolean> {
+export async function validCronSignature(secret: string, timestamp: string | null, signature: string | null, nowSeconds = Math.floor(Date.now() / 1000), purpose = "scheduled-refresh"): Promise<boolean> {
   if (secret.length < 32 || !timestamp || !signature || !/^\d{1,12}$/.test(timestamp)) return false;
   if (Math.abs(nowSeconds - Number(timestamp)) > CRON_SIGNATURE_MAX_AGE_SECONDS) return false;
-  const expected = await cronSignature(secret, timestamp);
+  const expected = await cronSignature(secret, timestamp, purpose);
   // Comparação em tempo constante
   if (signature.length !== expected.length) return false;
   let diff = 0;
