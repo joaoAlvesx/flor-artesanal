@@ -37,6 +37,7 @@ const message = async (request) => (await request).error?.message;
 
 try {
   const customer = await account();
+  const otherCustomer = await account();
   const superAdmin = await account("super_admin");
   const producer = await login("produtor@local.test", "TesteLocal123!");
   const { id: producerId } = await ok(admin.from("producers").select("id").eq("slug", "produtor-de-teste").single());
@@ -56,6 +57,8 @@ try {
     origin_address_snapshot: {}, destination_address_snapshot: destination }).select("id").single())).id;
   const listed = async (db) => (await ok(db.rpc("list_fulfillment_shipments"))).filter((row) => [own, foreign].includes(row.shipment_id));
 
+  const customerShipments = (db) => db.rpc("customer_shipments", { target_order: order });
+  assert.deepEqual(await ok(customerShipments(customer.db)), []);
   // Pedido não pago: fora da lista e não pode ser marcado
   assert.deepEqual(await listed(producer), []);
   assert.equal(await message(mark(producer, own, "shipped")), "ORDER_NOT_PAID");
@@ -78,6 +81,17 @@ try {
   assert.equal(await message(mark(producer, foreign, "shipped")), "SHIPMENT_NOT_FOUND");
   assert.equal(await message(mark(producer, own, "cancelled")), "INVALID_SHIPMENT_STATUS");
 
+  assert.deepEqual(await ok(customerShipments(otherCustomer.db)), []);
+  assert((await customerShipments(client())).error);
+  const customerRows = await ok(customerShipments(customer.db));
+  assert.equal(customerRows.length, 2);
+  for (const shipment of customerRows) {
+    assert.equal(shipment.order_id, order);
+    assert.deepEqual(Object.keys(shipment).sort(), [
+      "carrier", "delivered_at", "order_id", "producer_name", "service_name", "shipped_at", "status", "tracking_code",
+    ]);
+  }
+
   // Antes da entrega o cliente não avalia; depois, sim
   assert.deepEqual(await ok(customer.db.rpc("reviewable_items", { target_order: order })), []);
   await ok(mark(producer, own, "shipped"));
@@ -88,6 +102,8 @@ try {
   const saved = await ok(admin.from("shipments").select("status,shipped_at,delivered_at").eq("id", own).single());
   assert.equal(saved.status, "delivered");
   assert(saved.shipped_at && saved.delivered_at);
+  const delivered = (await ok(customerShipments(customer.db))).find(s => s.status === "delivered");
+  assert.equal(delivered?.delivered_at, saved.delivered_at);
   // Só o item da remessa entregue fica liberado; o da outra loja ainda não
   assert.deepEqual((await ok(customer.db.rpc("reviewable_items", { target_order: order }))).map((r) => r.item_id), [item.id]);
 

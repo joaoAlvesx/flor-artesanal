@@ -6,7 +6,7 @@ export function ownsReviewPhoto(folder: string, path: string): boolean {
     uuid.test(folder) &&
     parts.length === 2 &&
     parts[0] === folder &&
-    parts[1].endsWith(".webp") &&
-    uuid.test(parts[1].slice(0, -5))
+    /\.(webp|jpe?g)$/.test(parts[1]) &&
+    uuid.test(parts[1].slice(0, parts[1].lastIndexOf(".")))
   );
 }

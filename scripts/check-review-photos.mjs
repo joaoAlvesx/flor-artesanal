@@ -4,9 +4,12 @@ import { ownsReviewPhoto } from "../src/lib/reviewPhotos.ts";
 
 const folder = randomUUID();
 const file = randomUUID() + ".webp";
-assert(ownsReviewPhoto(folder, folder + "/" + file));
+for (const ext of ["webp", "jpg", "jpeg"]) {
+  assert(ownsReviewPhoto(folder, folder + "/" + randomUUID() + "." + ext));
+}
 for (const path of [
   randomUUID() + "/" + file,
+  folder + "/" + randomUUID() + ".png",
   folder + "/../" + file,
   folder + "/%2f" + file,
   folder + "/" + file + "?x",

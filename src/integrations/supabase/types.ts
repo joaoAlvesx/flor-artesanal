@@ -1456,6 +1456,19 @@ export type Database = {
         Returns: boolean
       }
       is_valid_tax_id: { Args: { value: string }; Returns: boolean }
+      customer_shipments: {
+        Args: { target_order?: string }
+        Returns: {
+          order_id: string
+          producer_name: string
+          status: Database["public"]["Enums"]["shipment_status"]
+          shipped_at: string | null
+          delivered_at: string | null
+          tracking_code: string | null
+          carrier: string | null
+          service_name: string | null
+        }[]
+      }
       list_fulfillment_shipments: {
         Args: Record<PropertyKey, never>
         Returns: {

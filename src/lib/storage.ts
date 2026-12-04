@@ -3,15 +3,16 @@ export type { ImageOwner };
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "catalog-images";
-const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
+// A foto é reduzida para 1800 px antes do envio; o limite só barra arquivos absurdos (fotos de 48 MP do iPhone passam de 10 MB)
+const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 const MAX_DIMENSION = 1800;
 const WEBP_QUALITY = 0.82;
 
 export type PendingImage = { file: File; previewUrl: string };
 
 export function validateImageFile(file: File): void {
-  if (!file.type.startsWith("image/")) throw new Error("Selecione apenas arquivos de imagem.");
-  if (file.size > MAX_SOURCE_BYTES) throw new Error("Cada imagem deve ter no máximo 10 MB.");
+  if (!file.type.startsWith("image/")) throw new Error("Formato não suportado. Envie uma imagem JPG ou PNG.");
+  if (file.size > MAX_SOURCE_BYTES) throw new Error("Cada imagem deve ter no máximo 25 MB.");
 }
 
 function loadImage(file: File): Promise<HTMLImageElement> {
@@ -24,13 +25,13 @@ function loadImage(file: File): Promise<HTMLImageElement> {
     };
     image.onerror = () => {
       URL.revokeObjectURL(source);
-      reject(new Error("Não foi possível processar a imagem."));
+      reject(new Error("Formato não suportado. Envie uma imagem JPG ou PNG."));
     };
     image.src = source;
   });
 }
 
-export async function optimizeImage(file: File): Promise<Blob> {
+export async function optimizeImage(file: File, limitMB: number) {
   validateImageFile(file);
   const image = await loadImage(file);
   const scale = Math.min(1, MAX_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight));
@@ -44,17 +45,27 @@ export async function optimizeImage(file: File): Promise<Blob> {
   if (!context) throw new Error("Seu navegador não conseguiu otimizar a imagem.");
   context.drawImage(image, 0, 0, width, height);
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/webp", WEBP_QUALITY),
-  );
-  if (!blob) throw new Error("Não foi possível converter a imagem para WebP.");
-  return blob;
+  const encode = (type: string, quality: number) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  let blob = await encode("image/webp", WEBP_QUALITY);
+  let extension = "webp";
+  if (blob?.type !== "image/webp") {
+    // Alguns navegadores devolvem PNG quando o codificador solicitado não existe.
+    blob = await encode("image/jpeg", 0.85);
+    if (blob?.type !== "image/jpeg") throw new Error("Não foi possível converter a foto para JPEG.");
+    extension = "jpg";
+  }
+  if (blob.size > limitMB * 1024 * 1024) {
+    throw new Error(`A foto convertida ultrapassa ${limitMB} MB. Escolha uma imagem menor.`);
+  }
+  return { blob, extension };
 }
 
-async function uploadImage(file: File, path: string): Promise<string> {
-  const optimized = await optimizeImage(file);
-  const { error } = await supabase.storage.from(BUCKET).upload(path, optimized, {
-    contentType: "image/webp",
+async function uploadImage(file: File, folder: string): Promise<string> {
+  const { blob, extension } = await optimizeImage(file, 5);
+  const path = `${folder}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+    contentType: blob.type,
     cacheControl: "31536000",
     upsert: false,
   });
@@ -72,7 +83,7 @@ export async function uploadProductImages(
   try {
     for (const file of files) {
       uploaded.push(
-        await uploadImage(file, `products/${ownerFolder}/${productId}/${crypto.randomUUID()}.webp`),
+        await uploadImage(file, `products/${ownerFolder}/${productId}`),
       );
     }
     return uploaded;
@@ -87,7 +98,7 @@ export async function uploadProductImages(
 }
 
 export function uploadProducerImage(file: File, producerId: string): Promise<string> {
-  return uploadImage(file, `producers/${producerId}/${crypto.randomUUID()}.webp`);
+  return uploadImage(file, `producers/${producerId}`);
 }
 
 export async function deleteCatalogImages(urls: string[], owner: ImageOwner): Promise<void> {
