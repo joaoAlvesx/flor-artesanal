@@ -1456,6 +1456,21 @@ export type Database = {
         Returns: boolean
       }
       is_valid_tax_id: { Args: { value: string }; Returns: boolean }
+      list_fulfillment_shipments: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          delivered_at: string | null
+          destination: string
+          items: Json
+          order_number: number
+          paid_at: string | null
+          producer_name: string
+          recipient_name: string | null
+          shipment_id: string
+          shipped_at: string | null
+          status: Database["public"]["Enums"]["shipment_status"]
+        }[]
+      }
       order_is_paid: { Args: { target_order_id: string }; Returns: boolean }
       record_access_event: {
         Args: { actor: string; address: unknown; agent: string; kind: string }
@@ -1503,6 +1518,13 @@ export type Database = {
       }
       set_review_hidden: {
         Args: { hide: boolean; review_id: string }
+        Returns: undefined
+      }
+      set_shipment_status: {
+        Args: {
+          next_status: Database["public"]["Enums"]["shipment_status"]
+          target_shipment: string
+        }
         Returns: undefined
       }
       store_melhor_envio_oauth_tokens: {

@@ -1,4 +1,5 @@
 import ProductReviews from "@/components/ProductReviews";
+import FulfillmentOrders from "@/components/FulfillmentOrders";
 import TurnstileWidget, { type TurnstileHandle } from "@/components/TurnstileWidget";
 import { CAPTCHA_ERROR, isCaptchaError } from "@/lib/turnstile";
 import { passwordProblem } from "@/lib/password";
@@ -21,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, LoaderCircle, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ClipboardList, LoaderCircle, Plus, Trash2, Pencil, X, LogOut, Store, Package, UserCheck, KeyRound, Truck, PlugZap, RefreshCw, ExternalLink, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadProducts, saveProducts, formatPrice, deleteProductFromDatabase, supabase, type Product, type ProductCheckoutStatus } from "@/lib/products";
 import { loadProducers, createProducerWithAccount, loadProducerByUserId, saveProducer, deleteProducer, type Producer } from "@/lib/producers";
@@ -722,13 +723,16 @@ const Admin = () => {
           );
         })()}
         <Tabs defaultValue="products" className="space-y-8">
-          <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : "max-w-2xl grid-cols-3"}`}>
+          <TabsList className={`grid w-full ${isSuperAdmin ? "h-auto max-w-5xl grid-cols-2 sm:grid-cols-4 lg:grid-cols-7" : "h-auto max-w-2xl grid-cols-2 sm:grid-cols-4"}`}>
             <TabsTrigger value="products" className="flex items-center gap-2">
               <Package className="h-4 w-4" /> Seus Produtos
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               {isSuperAdmin ? <UserCheck className="h-4 w-4" /> : <Store className="h-4 w-4" />}
               {isSuperAdmin ? "Gerenciar Produtores" : "Dados da Sua Loja"}
+            </TabsTrigger>
+            <TabsTrigger value="orders" className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" /> Pedidos
             </TabsTrigger>
             <TabsTrigger value="fulfillment" className="flex items-center gap-2">
               <Truck className="h-4 w-4" /> Expedição
@@ -741,6 +745,7 @@ const Admin = () => {
             {isSuperAdmin && <TabsTrigger className="min-h-11" value="reviews">Avaliações</TabsTrigger>}
             {isSuperAdmin && <TabsTrigger value="attention">Requer atenção</TabsTrigger>}
           </TabsList>
+          <TabsContent value="orders"><FulfillmentOrders showProducer={isSuperAdmin} /></TabsContent>
           {isSuperAdmin && <TabsContent value="reviews"><ProductReviews moderate /></TabsContent>}
           {isSuperAdmin && <TabsContent value="attention"><AdminAttention melhorEnvio={melhorEnvioStatus} melhorEnvioFailed={melhorEnvioFailed} /></TabsContent>}
 
