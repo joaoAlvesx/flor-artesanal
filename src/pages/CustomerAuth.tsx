@@ -100,10 +100,10 @@ export default function CustomerAuth({ mode }: { mode: "login" | "signup" }) {
     // Para e-mail já cadastrado o Supabase responde igual, sem enviar nada (não revela quem tem conta):
     // a mensagem precisa valer para os dois casos
     return (
-      <AuthCardLayout title="Confira seu e-mail" description="Se este e-mail ainda não tiver conta, enviamos um link de confirmação.">
+      <AuthCardLayout focusTitle title="Confira seu e-mail" description="Se este e-mail ainda não tiver conta, enviamos um link de confirmação.">
         <div className="space-y-4 text-center">
           <p className="text-sm text-muted-foreground">
-            Abra a mensagem enviada para <strong className="break-all text-foreground">{email}</strong> e confirme o cadastro para entrar. Não chegou? Veja a caixa de spam.
+            Se receber um link de confirmação em <strong className="break-all text-foreground">{email}</strong>, abra-o para concluir o cadastro. Confira também a caixa de spam.
           </p>
           <p className="text-sm font-medium">Já tem conta com este e-mail?</p>
           <div className="grid gap-2 sm:grid-cols-2">

@@ -56,8 +56,8 @@ const App = () => (
                 <Route path="/produtos" element={<Products />} />
                 <Route path="/produtores" element={<Producers />} />
                 <Route path="/produto/:id" element={<ProductDetail />} />
-                <Route path="/entrar" element={<CustomerAuth mode="login" />} />
-                <Route path="/cadastro" element={<CustomerAuth mode="signup" />} />
+                <Route path="/entrar" element={<CustomerAuth key="login" mode="login" />} />
+                <Route path="/cadastro" element={<CustomerAuth key="signup" mode="signup" />} />
                 <Route path="/recuperar-senha" element={<ForgotPassword />} />
                 <Route path="/auth/callback" element={<AuthCallback />} />
                 <Route path="/atualizar-senha" element={<ProtectedRoute><UpdatePassword /></ProtectedRoute>} />
