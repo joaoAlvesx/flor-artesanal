@@ -15,7 +15,8 @@ create table public.order_emails (
   order_id uuid not null references public.orders(id) on delete cascade,
   shipment_id uuid references public.shipments(id) on delete cascade,
   kind public.order_email_kind not null,
-  status text not null default 'pending' check (status in ('pending', 'sending', 'sent', 'failed')),
+  -- skipped: "enviado" que chegou depois da entrega já registrada
+  status text not null default 'pending' check (status in ('pending', 'sending', 'sent', 'failed', 'skipped')),
   attempts int not null default 0,
   last_error text,
   claimed_at timestamptz,
@@ -40,7 +41,30 @@ $$;
 create trigger enqueue_order_paid_email after update of status on public.orders
   for each row execute function public.enqueue_order_paid_email();
 
--- Datas e não status: o rastreio do Melhor Envio só grava as datas. Enviado e entregue juntos: só o de entregue.
+-- O rastreio do Melhor Envio grava só as datas; elas passam a avançar o status (que libera a avaliação
+-- e o alerta de devolução no estorno). keep_shipment_progress continua impedindo o retrocesso.
+create function public.sync_shipment_status_from_dates() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.status not in ('cancelled', 'delivered') and new.delivered_at is not null then
+    new.status := 'delivered';
+  elsif new.status not in ('cancelled', 'delivered', 'shipped') and new.shipped_at is not null then
+    new.status := 'shipped';
+  end if;
+  return new;
+end;
+$$;
+create trigger sync_shipment_status_from_dates before update of shipped_at, delivered_at on public.shipments
+  for each row execute function public.sync_shipment_status_from_dates();
+
+-- Remessas que o rastreio já deu como enviadas/entregues. Só o status muda: não dispara e-mail antigo.
+update public.shipments
+set status = case when delivered_at is not null then 'delivered'::public.shipment_status else 'shipped'::public.shipment_status end
+where status not in ('cancelled', 'delivered')
+  and (delivered_at is not null or (shipped_at is not null and status <> 'shipped'));
+
+-- Pelas datas, que valem para a marcação manual e para o rastreio. Enviado e entregue juntos (ou enviado
+-- depois da entrega): só o de entregue.
 create function public.enqueue_shipment_email() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -49,7 +73,7 @@ begin
   if new.status = 'cancelled' then return new; end if;
   if new.delivered_at is not null and old.delivered_at is null then
     next_kind := 'shipment_delivered';
-  elsif new.shipped_at is not null and old.shipped_at is null then
+  elsif new.shipped_at is not null and old.shipped_at is null and new.delivered_at is null then
     next_kind := 'shipment_shipped';
   else
     return new;
@@ -64,22 +88,36 @@ $$;
 create trigger enqueue_shipment_email after update of shipped_at, delivered_at on public.shipments
   for each row execute function public.enqueue_shipment_email();
 
--- Reserva um lote. Nova tentativa com espera crescente (15 min × tentativas); um envio que travou em
--- 'sending' volta pelo mesmo critério, e a Idempotency-Key no Resend impede o e-mail duplicado.
+-- Pronto para envio: pendente fora da espera (15 min × falhas), ou reserva que travou há 10 min
+-- (o worker caiu no meio; a Idempotency-Key no Resend impede o e-mail duplicado).
+create function public.order_email_ready(e public.order_emails) returns boolean
+language sql stable set search_path = '' as $$
+  select (e.status = 'pending' and e.attempts < 5
+      and (e.claimed_at is null or e.claimed_at < now() - interval '15 minutes' * e.attempts))
+    or (e.status = 'sending' and e.claimed_at < now() - interval '10 minutes')
+$$;
+
+-- attempts conta falhas de envio; a reserva só conta quando travou (resultado desconhecido).
 create function public.claim_order_emails(batch_size int default 20)
 returns setof public.order_emails
-language sql security definer set search_path = '' as $$
-  update public.order_emails e set status = 'sending', attempts = e.attempts + 1, claimed_at = now()
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.order_emails set status = 'failed', last_error = 'STUCK_SENDING'
+  where status = 'sending' and claimed_at < now() - interval '10 minutes' and attempts >= 4;
+  return query
+  update public.order_emails e set status = 'sending', claimed_at = now(),
+    attempts = e.attempts + case when e.status = 'sending' then 1 else 0 end
   where e.id in (
     select q.id from public.order_emails q
-    where q.status in ('pending', 'sending') and q.attempts < 5
-      and (q.claimed_at is null or q.claimed_at < now() - interval '15 minutes' * q.attempts)
+    where public.order_email_ready(q)
     order by q.created_at
     limit batch_size
     for update skip locked
   )
   returning e.*;
+end;
 $$;
+revoke all on function public.order_email_ready(public.order_emails) from public, anon, authenticated;
 revoke all on function public.claim_order_emails(int) from public, anon, authenticated;
 grant execute on function public.claim_order_emails(int) to service_role;
 
@@ -91,8 +129,7 @@ declare
   cron_secret text;
   request_timestamp text := floor(extract(epoch from now()))::bigint::text;
 begin
-  if not exists (select 1 from public.order_emails where status in ('pending', 'sending') and attempts < 5
-      and (claimed_at is null or claimed_at < now() - interval '15 minutes' * attempts)) then
+  if not exists (select 1 from public.order_emails q where q.status in ('pending', 'sending') and public.order_email_ready(q)) then
     return null;
   end if;
   select decrypted_secret into target_url from vault.decrypted_secrets where name = 'order_emails_url';

@@ -3,6 +3,7 @@
 import { errorResponse, jsonResponse } from "../_shared/http.ts";
 import { validCronSignature } from "../_shared/melhor-envio.ts";
 import { buildOrderEmail, type EmailKind } from "../_shared/order-emails.ts";
+import { isLocalSupabase } from "../_shared/mercado-pago.ts";
 import { createAdminClient } from "../_shared/supabase.ts";
 
 const FROM = "Gostodumatu <pedidos@mail.gostodumatu.com.br>";
@@ -12,11 +13,14 @@ const MAX_ATTEMPTS = 5;
 type QueueRow = { id: string; order_id: string; shipment_id: string | null; kind: EmailKind; attempts: number; created_at: string };
 type Admin = ReturnType<typeof createAdminClient>;
 
+// Mensagens só com códigos: nada de corpo de resposta ou erro bruto (podem conter o e-mail do cliente)
 class PermanentError extends Error {}
+class RetryError extends Error {}
+class SupersededError extends Error {}
 
 async function loadShipment(admin: Admin, id: string) {
   const { data, error } = await admin.from("shipments")
-    .select("producer_id, carrier, tracking_code, producers(name)").eq("id", id).single();
+    .select("producer_id, carrier, tracking_code, delivered_at, producers(name)").eq("id", id).single();
   if (error) throw error;
   return data;
 }
@@ -30,8 +34,10 @@ async function render(admin: Admin, row: QueueRow) {
   if (!email) throw new PermanentError("NO_CUSTOMER_EMAIL");
 
   // producers vem como objeto (muitos-para-um); a inferência sem tipos gerados diz array
-  type Shipment = { producer_id: string; carrier: string | null; tracking_code: string | null; producers: { name: string } | null };
+  type Shipment = { producer_id: string; carrier: string | null; tracking_code: string | null; delivered_at: string | null; producers: { name: string } | null };
   const shipment = row.shipment_id ? await loadShipment(admin, row.shipment_id) as unknown as Shipment : null;
+  // "Enviado" atrasado (nova tentativa) depois de a entrega já ter sido registrada: o cliente já sabe
+  if (row.kind === "shipment_shipped" && shipment?.delivered_at) throw new SupersededError("DELIVERED_ALREADY");
   let items = admin.from("order_items").select("product_name, quantity, line_total_cents")
     .eq("order_id", row.order_id).order("created_at");
   if (shipment) items = items.eq("producer_id", shipment.producer_id);
@@ -54,22 +60,25 @@ async function render(admin: Admin, row: QueueRow) {
 }
 
 async function send(row: QueueRow, message: { to: string; subject: string; html: string; text: string }) {
-  if (Deno.env.get("RESEND_MOCK") === "true") {
+  // No Supabase local nunca envia de verdade: a fila local tem pedidos de teste
+  if (Deno.env.get("RESEND_MOCK") === "true" || isLocalSupabase()) {
     console.log(`RESEND_MOCK ${row.kind} pedido ${row.order_id}: ${message.subject}`);
     return;
   }
   const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) throw new Error("RESEND_API_KEY ausente");
+  if (!key) throw new RetryError("RESEND_API_KEY_MISSING");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `order-email/${row.id}` },
     body: JSON.stringify({ from: FROM, reply_to: REPLY_TO, to: [message.to], subject: message.subject, html: message.html, text: message.text }),
   });
   if (response.ok) return;
-  const detail = `RESEND_${response.status}: ${(await response.text()).slice(0, 300)}`;
+  // Só o status e o nome do erro do Resend (ex.: validation_error), nunca a mensagem
+  const name = await response.json().then((body) => String(body?.name ?? ""), () => "");
+  const detail = `RESEND_${response.status}${/^[a-z_]{1,60}$/.test(name) ? `_${name}` : ""}`;
   // 4xx (endereço inválido, domínio etc.) não melhora com nova tentativa; 429 e 5xx sim
   if (response.status >= 400 && response.status < 500 && response.status !== 429) throw new PermanentError(detail);
-  throw new Error(detail);
+  throw new RetryError(detail);
 }
 
 Deno.serve(async (request) => {
@@ -82,20 +91,33 @@ Deno.serve(async (request) => {
   const { data: rows, error } = await admin.rpc("claim_order_emails", { batch_size: 20 });
   if (error) return errorResponse("QUEUE_ERROR", "Não foi possível ler a fila de e-mails.", 500);
 
-  const result = { sent: 0, retry: 0, failed: 0 };
+  const result = { sent: 0, retry: 0, failed: 0, skipped: 0, unsaved: 0 };
+  // Falha ao gravar o resultado: a linha fica em 'sending' e volta em 10 min; a Idempotency-Key evita duplicar
+  const save = async (id: string, values: Record<string, unknown>) => {
+    const { data, error: saveError } = await admin.from("order_emails").update(values).eq("id", id).eq("status", "sending").select("id");
+    if (saveError || data?.length !== 1) {
+      console.error(`E-mail ${id}: resultado não gravado`);
+      result.unsaved += 1;
+      return false;
+    }
+    return true;
+  };
   // UPDATE ... RETURNING não garante ordem: "enviado" antes de "entregue" no mesmo lote
   const queue = (rows as QueueRow[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const row of queue) {
     try {
       await send(row, await render(admin, row));
-      await admin.from("order_emails").update({ status: "sent", sent_at: new Date().toISOString(), last_error: null }).eq("id", row.id);
-      result.sent += 1;
+      if (await save(row.id, { status: "sent", sent_at: new Date().toISOString(), last_error: null })) result.sent += 1;
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : String(failure);
-      const final = failure instanceof PermanentError || row.attempts >= MAX_ATTEMPTS;
-      await admin.from("order_emails").update({ status: final ? "failed" : "pending", last_error: message.slice(0, 500) }).eq("id", row.id);
-      console.error(`E-mail ${row.kind} do pedido ${row.order_id} falhou (${final ? "definitivo" : "nova tentativa"}): ${message}`);
-      result[final ? "failed" : "retry"] += 1;
+      if (failure instanceof SupersededError) {
+        if (await save(row.id, { status: "skipped", last_error: failure.message })) result.skipped += 1;
+        continue;
+      }
+      const code = failure instanceof PermanentError || failure instanceof RetryError ? failure.message : "INTERNAL_ERROR";
+      const attempts = row.attempts + 1;
+      const final = failure instanceof PermanentError || attempts >= MAX_ATTEMPTS;
+      console.error(`E-mail ${row.id} (${row.kind}) falhou, ${final ? "definitivo" : "nova tentativa"}: ${code}`);
+      if (await save(row.id, { status: final ? "failed" : "pending", attempts, last_error: code })) result[final ? "failed" : "retry"] += 1;
     }
   }
   return jsonResponse(result, 200);
