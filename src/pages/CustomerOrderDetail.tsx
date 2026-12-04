@@ -12,6 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  deliverySummary,
+  loadCustomerShipments,
+  type CustomerShipment,
   formatCents,
   formatDateTime,
   jsonObject,
@@ -39,21 +42,37 @@ export default function CustomerOrderDetail() {
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   useDocumentTitle(order ? `Pedido #${order.order_number}` : "Pedido");
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
+  // Remessas ligadas ao pedido consultado: undefined = carregando (mostra "Pago"), null = falhou
+  const [delivery, setDelivery] = useState<{ orderId: string; list: CustomerShipment[] | null } | null>(null);
+  const shipments = delivery?.orderId === id ? delivery.list : undefined;
+  const [shipmentsAttempt, setShipmentsAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setErrorMessage("");
     void loadCustomerOrder(id)
       .then((data) => {
         if (!active) return;
         setOrder(data.order);
         setItems(data.items);
       })
-      .catch((error) => { if (active) setErrorMessage(error instanceof Error ? error.message : "Pedido não encontrado."); })
+      // "Pedido não encontrado." só quando a consulta confirmou a ausência; erro do banco/rede é outra coisa
+      .catch((error) => { if (active) setErrorMessage(error instanceof Error && error.message === "Pedido não encontrado." ? error.message : "Não foi possível carregar o pedido. Verifique sua conexão e tente novamente."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id]);
+
+  // Andamento da entrega à parte: se só ele falhar, o pedido continua visível
+  useEffect(() => {
+    let active = true;
+    void loadCustomerShipments(id)
+      .then((list) => { if (active) setDelivery({ orderId: id, list }); })
+      .catch(() => { if (active) setDelivery({ orderId: id, list: null }); });
+    return () => { active = false; };
+  }, [id, shipmentsAttempt]);
 
   const address = order ? jsonObject(order.shipping_address_snapshot) : {};
 
@@ -63,9 +82,9 @@ export default function CustomerOrderDetail() {
       <main className="container mx-auto max-w-6xl px-4 py-6 md:py-10">
         <CustomerAccountNavigation active="orders" />
         <div className="max-w-4xl">
-          <Button asChild variant="ghost" className="mb-4 -ml-4"><Link to="/minha-conta/pedidos"><ArrowLeft /> Voltar aos pedidos</Link></Button>
+          <Button asChild variant="ghost" className="mb-4 -ml-4 min-h-11"><Link to="/minha-conta/pedidos"><ArrowLeft /> Voltar aos pedidos</Link></Button>
           {loading ? (
-            <div className="flex justify-center py-24"><LoaderCircle className="h-8 w-8 animate-spin text-primary-text" /></div>
+            <div role="status" className="flex justify-center py-24"><LoaderCircle aria-hidden className="h-8 w-8 animate-spin text-primary-text" /><span className="sr-only">Carregando pedido</span></div>
           ) : errorMessage || !order ? (
             <Alert variant="destructive"><PackageOpen className="h-4 w-4" /><AlertDescription>{errorMessage || "Pedido não encontrado."}</AlertDescription></Alert>
           ) : (
@@ -75,8 +94,35 @@ export default function CustomerOrderDetail() {
                   <h2 className="font-artisan text-3xl font-semibold">Pedido #{order.order_number}</h2>
                   <p className="text-sm text-muted-foreground">Realizado em {formatDateTime(order.created_at)}</p>
                 </div>
-                <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{ORDER_STATUS_LABELS[order.status]}</Badge>
+                <Badge variant={orderStatusVariant(order.status)} className="w-fit px-3 py-1">{order.status === "paid" && shipments ? deliverySummary(shipments) : ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
+
+              {order.status === "paid" && shipments === null && (
+                <Alert>
+                  <AlertDescription className="flex flex-wrap items-center gap-2">
+                    Não foi possível consultar o andamento da entrega.
+                    <Button variant="outline" className="min-h-11" onClick={() => setShipmentsAttempt((n) => n + 1)}>Tentar novamente</Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {order.status === "paid" && shipments && shipments.length > 0 && (
+                <Card>
+                  <CardHeader><CardTitle className="font-artisan">Entrega por produtor</CardTitle></CardHeader>
+                  <CardContent>
+                    <ul className="space-y-3">
+                      {shipments.map((shipment, index) => (
+                        <li key={index} className="break-words">
+                          <h3 className="font-medium">{shipment.producer_name}</h3>
+                          <p>{deliverySummary([shipment])}</p>
+                          <p className="text-sm text-muted-foreground">{[shipment.carrier, shipment.service_name].filter(Boolean).join(" · ")}</p>
+                          {shipment.tracking_code && <p className="break-all text-sm">Rastreio: {shipment.tracking_code}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2 font-artisan"><ReceiptText className="text-primary-text" /> Produtos</CardTitle></CardHeader>

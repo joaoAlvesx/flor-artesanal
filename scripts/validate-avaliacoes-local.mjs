@@ -102,11 +102,14 @@ try {
   assert((await write(owner)).error);
   await ok(admin.from("shipments").update({ status: "delivered" }).eq("id", shipment));
   assert((await write(other)).error);
-  const path = item.review_folder + "/" + randomUUID() + ".webp";
+  const path = item.review_folder + "/" + randomUUID() + ".jpg";
   paths.push(path);
   const upload = (db) =>
-    db.storage.from("review-images").upload(path, new Blob(["teste"], { type: "image/webp" }));
+    db.storage.from("review-images").upload(path, new Blob(["teste"], { type: "image/jpeg" }));
   assert((await upload(other)).error);
+  const invalidPath = item.review_folder + "/" + randomUUID() + ".png";
+  paths.push(invalidPath);
+  assert((await owner.storage.from("review-images").upload(invalidPath, new Blob(["teste"], { type: "image/jpeg" }))).error);
   await ok(upload(owner));
   await ok(other.storage.from("review-images").remove([path]));
   assert.equal(

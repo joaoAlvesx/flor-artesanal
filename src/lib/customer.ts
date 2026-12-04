@@ -1,6 +1,6 @@
 import { BRAZILIAN_UFS, isValidPhone, isValidTaxId } from "@/lib/validation";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json, Tables } from "@/integrations/supabase/types";
+import type { Database, Json, Tables } from "@/integrations/supabase/types";
 
 export type CustomerProfile = Tables<"customer_profiles">;
 export type CustomerAddress = Tables<"customer_addresses">;
@@ -143,15 +143,62 @@ export async function deleteCustomerAddress(address: CustomerAddress): Promise<v
   }
 }
 
-export async function loadCustomerOrders(): Promise<CustomerOrder[]> {
+export type CustomerShipment = Database["public"]["Functions"]["customer_shipments"]["Returns"][number];
+// shipments null: a consulta das remessas falhou (o pedido aparece com o status do pagamento)
+export type OrderWithShipments = CustomerOrder & { shipments: CustomerShipment[] | null };
+
+export async function loadCustomerShipments(orderId?: string): Promise<CustomerShipment[]> {
+  const shipments: CustomerShipment[] = [];
+  const pageSize = 500;
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await supabase.rpc("customer_shipments", { target_order: orderId })
+      .range(start, start + pageSize - 1);
+    if (error) throw error;
+    shipments.push(...data);
+    if (data.length < pageSize) return shipments;
+  }
+}
+
+export async function loadCustomerOrders(): Promise<OrderWithShipments[]> {
   const userId = await requireUserId();
-  const { data, error } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("customer_id", userId)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
+  const [orders, shipments] = await Promise.all([
+    supabase.from("orders").select("*").eq("customer_id", userId).order("created_at", { ascending: false }),
+    loadCustomerShipments().catch(() => null),
+  ]);
+  if (orders.error) throw orders.error;
+  if (!shipments) return orders.data.map(order => ({ ...order, shipments: null }));
+  const byOrder = new Map<string, CustomerShipment[]>();
+  for (const shipment of shipments) {
+    const group = byOrder.get(shipment.order_id) ?? [];
+    group.push(shipment);
+    byOrder.set(shipment.order_id, group);
+  }
+  return orders.data.map(order => ({ ...order, shipments: byOrder.get(order.id) ?? [] }));
+}
+
+// O rastreio do Melhor Envio grava as datas sem mudar o status; a marcação manual muda os dois
+function progress(s: CustomerShipment): "cancelled" | "delivered" | "shipped" | "preparing" {
+  if (s.status === "cancelled") return "cancelled";
+  if (s.status === "delivered" || s.delivered_at) return "delivered";
+  if (s.status === "shipped" || s.shipped_at) return "shipped";
+  return "preparing";
+}
+
+export function deliverySummary(shipments: CustomerShipment[]): string {
+  if (!shipments.length) return "Preparando envio";
+  if (shipments.every(s => progress(s) === "cancelled")) return "Cancelado";
+  const delivered = shipments.every(s => progress(s) === "delivered");
+  const dispatched = shipments.filter(s => progress(s) === "shipped" || progress(s) === "delivered");
+  if (dispatched.length === shipments.length) {
+    const dates = shipments.map(s => delivered ? s.delivered_at : s.shipped_at);
+    const label = delivered ? "Entregue" : "Enviado";
+    if (dates.some(date => !date)) return label;
+    const latest = Math.max(...dates.map(date => Date.parse(date!)));
+    return label + " em " + new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(latest);
+  }
+  if (dispatched.length) return "Parcialmente enviado";
+  if (shipments.some(s => progress(s) === "cancelled")) return "Parcialmente cancelado";
+  return "Preparando envio";
 }
 
 export async function loadCustomerOrder(orderId: string): Promise<{

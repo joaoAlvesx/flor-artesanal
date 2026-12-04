@@ -45,9 +45,15 @@ export async function saveReview(
   if (files.length) await removeOrphans(folder, previous?.photos ?? []);
   try {
     for (const file of files) {
-      const path = folder + "/" + crypto.randomUUID() + ".webp";
-      const { error } = await bucket.upload(path, await optimizeImage(file), { contentType: "image/webp" });
-      if (error) throw new Error("Não foi possível enviar a foto.");
+      const { blob, extension } = await optimizeImage(file, 3);
+      const path = `${folder}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await bucket.upload(path, blob, { contentType: blob.type });
+      if (error) {
+        if (error.message.includes("REVIEW_PHOTO_LIMIT")) {
+          throw new Error("O limite de fotos deste item foi atingido. Tente novamente mais tarde.");
+        }
+        throw new Error("Não foi possível enviar a foto. Verifique sua conexão e tente novamente.");
+      }
       uploaded.push(path);
     }
     const photos = [...retained, ...uploaded];
